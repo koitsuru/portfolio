@@ -2,14 +2,6 @@
 title Editor Web Portofolio (Lokal)
 cd /d "%~dp0"
 
-where node >nul 2>&1
-if errorlevel 1 (
-  echo [ERROR] Node.js belum terpasang di laptop ini.
-  echo Download dan install dulu di: https://nodejs.org/
-  pause
-  exit /b 1
-)
-
 echo ========================================================
 echo   MEMBUKA EDITOR WEB PORTOFOLIO LOKAL
 echo ========================================================
