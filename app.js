@@ -1,8 +1,7 @@
 // =========================================================================
-// PENGATURAN PEMILIK WEB (Ganti PIN & link Spotify default di sini)
+// PENGATURAN PEMILIK WEB (Ganti PIN default di sini)
 // =========================================================================
 const OWNER_PIN = "2424";
-const DEFAULT_SPOTIFY_URL = ""; // Contoh: "https://open.spotify.com/playlist/..."
 const DEFAULT_CATEGORIES = ["Music Video", "Commercial", "Short Film", "Reels"];
 
 // =========================================================================
@@ -192,16 +191,15 @@ const HIDDEN_KEY = "bima_hidden_defaults_v1";
 const CATEGORIES_KEY = "bima_categories_v1";
 const DEFAULT_CAT_MAP_KEY = "bima_default_cat_map_v1";
 const LAYOUT_MAP_KEY = "bima_layout_map_v1";
-const SPOTIFY_TRACKS_KEY = "bima_spotify_tracks_v1";
 
 let allWorks = [];
 let visibleWorks = [];
 let userRecords = [];
 let publishedWorks = [];
+let publishedMusic = null;
 let localEditorActive = false;
 let categories = loadCategories();
 let layoutMap = loadLayoutMap();
-let spotifyTracks = loadSavedSpotifyTracks();
 let activeCategory = "All";
 const activeObjectUrls = [];
 
@@ -217,22 +215,6 @@ function loadLayoutMap() {
 function saveLayoutMap(map) {
   try {
     localStorage.setItem(LAYOUT_MAP_KEY, JSON.stringify(map));
-  } catch {}
-}
-
-function loadSavedSpotifyTracks() {
-  try {
-    const raw = localStorage.getItem(SPOTIFY_TRACKS_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveSpotifyTracks(list) {
-  try {
-    localStorage.setItem(SPOTIFY_TRACKS_KEY, JSON.stringify(list));
   } catch {}
 }
 
@@ -275,8 +257,7 @@ async function syncDataJsonToDisk() {
   if (!localEditorActive) return;
   const payload = {
     profile,
-    spotifyUrl: savedSpotifyUrl,
-    spotifyTracks,
+    music: publishedMusic,
     categories,
     hiddenDefaultIds: [...getHiddenDefaults()],
     defaultCatMap: getDefaultCatMap(),
@@ -300,12 +281,10 @@ async function loadPublishedDataJson() {
     if (data.profile) {
       profile = { ...DEFAULT_PROFILE, ...data.profile };
     }
-    if (typeof data.spotifyUrl === "string") {
-      savedSpotifyUrl = data.spotifyUrl;
-    }
-    if (Array.isArray(data.spotifyTracks)) {
-      spotifyTracks = data.spotifyTracks;
-      saveSpotifyTracks(spotifyTracks);
+    if (data.music && typeof data.music === "object") {
+      publishedMusic = data.music;
+    } else {
+      publishedMusic = null;
     }
     if (Array.isArray(data.categories)) {
       categories = data.categories;
@@ -495,18 +474,43 @@ const DEFAULT_STICKERS = [
 // =========================================================================
 const DB_NAME = "bima_mixmedia_uploads";
 const STORE_NAME = "works";
+const MUSIC_STORE = "music";
 
 function openDb() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
+    const req = indexedDB.open(DB_NAME, 2);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
         db.createObjectStore(STORE_NAME, { keyPath: "id" });
       }
+      if (!db.objectStoreNames.contains(MUSIC_STORE)) {
+        db.createObjectStore(MUSIC_STORE, { keyPath: "id" });
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbGetMusic() {
+  const db = await openDb();
+  return new Promise((resolve) => {
+    const tx = db.transaction(MUSIC_STORE, "readonly");
+    const req = tx.objectStore(MUSIC_STORE).get("single");
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => resolve(null);
+  });
+}
+
+async function dbPutMusic(record) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(MUSIC_STORE, "readwrite");
+    if (record) tx.objectStore(MUSIC_STORE).put({ ...record, id: "single" });
+    else tx.objectStore(MUSIC_STORE).delete("single");
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
   });
 }
 
@@ -1861,6 +1865,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     if (!ownerModal.hidden) closeOwnerModal();
     if (!profileModal.hidden) closeProfileModal();
+    if (musicModal && !musicModal.hidden) closeMusicModal();
     if (catAssignModal && !catAssignModal.hidden) closeCatAssignModal();
     if (!uploadModal.hidden) closeUploadModal();
     if (!lightbox.hidden) closeLightbox();
@@ -1898,7 +1903,10 @@ function setOwnerMode(active) {
   if (!isOwner && addCatForm) {
     addCatForm.hidden = true;
   }
-  if (!isOwner) closeCatAssignModal();
+  if (!isOwner) {
+    closeCatAssignModal();
+    closeMusicModal();
+  }
   renderCategoryPanel();
   renderClusters();
   syncMusicPlayer();
@@ -2005,88 +2013,51 @@ function normalizeInstagramUrl(val) {
   return `https://instagram.com/${s.replace(/^@/, "")}`;
 }
 
-const SPOTIFY_KEY = "bima_spotify_v1";
-const spotifyMount = document.getElementById("spotify-embed-mount");
-const spotifyForm = document.getElementById("spotify-form");
-const spotifyInput = document.getElementById("spotify-url-input");
-const spotifyClearBtn = document.getElementById("spotify-clear-btn");
 const cdPlayBtn = document.getElementById("cd-play");
 const cdStopBtn = document.getElementById("cd-stop");
 const cdRail = document.getElementById("cd-rail");
 
-function parseSpotifyUrl(url) {
-  if (!url) return null;
-  const m = url.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|track|album)\/([a-zA-Z0-9]+)/i);
-  if (!m) return null;
-  const kind = m[1].toLowerCase();
-  const id = m[2];
-  return {
-    kind,
-    id,
-    uri: `spotify:${kind}:${id}`,
-    canonicalUrl: `https://open.spotify.com/${kind}/${id}`
-  };
-}
+const musicModal = document.getElementById("music-modal");
+const musicForm = document.getElementById("music-form");
+const musAudioFile = document.getElementById("mus-audio-file");
+const musCoverFile = document.getElementById("mus-cover-file");
+const musAudioLabel = document.getElementById("mus-audio-label");
+const musCoverLabel = document.getElementById("mus-cover-label");
+const musArtistInput = document.getElementById("mus-artist");
+const musTitleInput = document.getElementById("mus-title");
+const musicError = document.getElementById("music-error");
+const musicSubmit = document.getElementById("music-submit");
+const musicClearBtn = document.getElementById("music-clear-btn");
 
-function trackUriToUrl(uri) {
-  if (!uri) return "";
-  const parts = uri.split(":");
-  if (parts.length === 3) return `https://open.spotify.com/${parts[1]}/${parts[2]}`;
-  return "";
-}
-
-function loadSavedSpotify() {
-  try {
-    return localStorage.getItem(SPOTIFY_KEY) || DEFAULT_SPOTIFY_URL;
-  } catch {
-    return DEFAULT_SPOTIFY_URL;
-  }
-}
-
-function saveSpotifyUrl(url) {
-  try {
-    if (url) localStorage.setItem(SPOTIFY_KEY, url);
-    else localStorage.removeItem(SPOTIFY_KEY);
-  } catch {}
-}
-
-let savedSpotifyUrl = loadSavedSpotify();
-let spTrackIdx = 0;
-let cdIndex = 0;
-
-// Native HTML5 Audio engine for reliable Spotify preview MP3 playback (zero iframe bugs!)
+const DEFAULT_COVER_URL = "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=400&q=80";
 const musicAudio = new Audio();
 musicAudio.preload = "metadata";
 
-// Fallback official Spotify IFrame API (only used if a track lacks previewUrl)
-let spotifyApiPromise = null;
-let spController = null;
-let spReady = false;
-let spPendingPlay = false;
-let spCurrentUri = "";
-let spIsPlaying = false;
-let spPositionMs = 0;
-let spDurationMs = 0;
+let activeMusic = null;
+let musicObjectUrls = [];
+let droppedAudioFile = null;
+let droppedCoverFile = null;
+let isMusicPlaying = false;
+let cdIndex = 0;
 
-function loadSpotifyIframeApi() {
-  if (spotifyApiPromise) return spotifyApiPromise;
-  spotifyApiPromise = new Promise((resolve) => {
-    window.onSpotifyIframeApiReady = (IFrameAPI) => resolve(IFrameAPI);
-    const script = document.createElement("script");
-    script.src = "https://open.spotify.com/embed/iframe-api/v1";
-    script.async = true;
-    document.head.appendChild(script);
-  });
-  return spotifyApiPromise;
+function clearMusicObjectUrls() {
+  while (musicObjectUrls.length) URL.revokeObjectURL(musicObjectUrls.pop());
+}
+
+function updatePlayButtonVisual() {
+  if (!cdPlayBtn || !cdStopBtn) return;
+  cdPlayBtn.textContent = isMusicPlaying ? "❚❚" : "▶";
+  cdPlayBtn.classList.toggle("is-focused", isMusicPlaying);
+  cdStopBtn.classList.toggle("is-focused", !isMusicPlaying);
 }
 
 musicAudio.addEventListener("play", () => {
-  spIsPlaying = true;
+  isMusicPlaying = true;
   updatePlayButtonVisual();
 });
 
 musicAudio.addEventListener("pause", () => {
-  spIsPlaying = false;
+  isMusicPlaying = false;
   updatePlayButtonVisual();
 });
 
@@ -2097,136 +2068,10 @@ musicAudio.addEventListener("timeupdate", () => {
 });
 
 musicAudio.addEventListener("ended", () => {
-  if (spotifyTracks.length > 1) {
-    switchSpotifyTrack(1, true);
-  } else {
-    spIsPlaying = false;
-    updatePlayButtonVisual();
-    if (cdThumb) cdThumb.style.left = "8%";
-  }
-});
-
-async function resolveSpotifyTracksFromUrl(url) {
-  // 1. Best path: use local-editor.js server endpoint to extract full tracklist (artist + title + MP3 preview)
-  if (localEditorActive) {
-    try {
-      const res = await fetch("/api/spotify-meta", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.tracks) && data.tracks.length) {
-          return data.tracks;
-        }
-      }
-    } catch {}
-  }
-
-  // 2. Fallback: official oEmbed for basic title + cover
-  const sp = parseSpotifyUrl(url);
-  if (!sp) return [];
-  try {
-    const res = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(sp.canonicalUrl)}`);
-    if (res.ok) {
-      const data = await res.json();
-      return [{
-        title: data.title || "Spotify Track",
-        artist: profile.name || "Spotify",
-        uri: sp.uri,
-        previewUrl: "",
-        cover: data.thumbnail_url || ""
-      }];
-    }
-  } catch {}
-  return [{ title: "Spotify Track", artist: "Spotify", uri: sp.uri, previewUrl: "", cover: "" }];
-}
-
-async function mountFallbackSpotifyIframe(uri, autoPlay = false) {
-  if (!uri) return;
-  spCurrentUri = uri;
-  const IFrameAPI = await loadSpotifyIframeApi();
-  if (spCurrentUri !== uri) return;
-
-  if (spController) {
-    spReady = true;
-    spController.loadUri(uri);
-    if (autoPlay) setTimeout(() => spController?.play(), 300);
-    return;
-  }
-
-  spReady = false;
-  spPendingPlay = autoPlay;
-  IFrameAPI.createController(
-    spotifyMount,
-    { uri, width: "100%", height: 152, theme: "dark" },
-    (controller) => {
-      spController = controller;
-      controller.addListener("ready", () => {
-        spReady = true;
-        if (spPendingPlay) {
-          spPendingPlay = false;
-          controller.play();
-        }
-      });
-      controller.addListener("playback_update", (e) => {
-        const d = e?.data || {};
-        spIsPlaying = !d.isPaused;
-        spPositionMs = d.position || 0;
-        spDurationMs = d.duration || 0;
-        updatePlayButtonVisual();
-        if (spDurationMs > 0 && cdThumb) {
-          const pct = Math.max(4, Math.min(96, (spPositionMs / spDurationMs) * 100));
-          cdThumb.style.left = `${pct.toFixed(1)}%`;
-        }
-      });
-    }
-  );
-}
-
-function loadCurrentSpotifyTrack(autoPlay = false) {
-  if (!spotifyTracks.length) return;
-  spTrackIdx = ((spTrackIdx % spotifyTracks.length) + spotifyTracks.length) % spotifyTracks.length;
-  const tr = spotifyTracks[spTrackIdx];
-
-  if (cdArtist) cdArtist.textContent = (tr.artist || "ARTIST").toUpperCase();
-  if (cdTrack) cdTrack.textContent = (tr.title || "TRACK").toUpperCase();
-  if (cdCover && tr.cover) cdCover.src = tr.cover;
-  if (cdThumb) cdThumb.style.left = "8%";
-
-  // Pause previous engine cleanly
-  musicAudio.pause();
-  if (spController) {
-    try { spController.pause(); } catch {}
-  }
-  spIsPlaying = false;
+  isMusicPlaying = false;
   updatePlayButtonVisual();
-
-  if (tr.previewUrl) {
-    musicAudio.src = tr.previewUrl;
-    musicAudio.currentTime = 0;
-    if (autoPlay) {
-      musicAudio.play().catch(() => {});
-    }
-  } else if (tr.uri) {
-    musicAudio.removeAttribute("src");
-    mountFallbackSpotifyIframe(tr.uri, autoPlay);
-  }
-}
-
-function switchSpotifyTrack(delta, autoPlay) {
-  if (!spotifyTracks.length) return;
-  spTrackIdx = ((spTrackIdx + delta) % spotifyTracks.length + spotifyTracks.length) % spotifyTracks.length;
-  loadCurrentSpotifyTrack(autoPlay);
-}
-
-function updatePlayButtonVisual() {
-  if (!cdPlayBtn || !cdStopBtn) return;
-  cdPlayBtn.textContent = spIsPlaying ? "❚❚" : "▶";
-  cdPlayBtn.classList.toggle("is-focused", spIsPlaying);
-  cdStopBtn.classList.toggle("is-focused", !spIsPlaying);
-}
+  if (cdThumb) cdThumb.style.left = "8%";
+});
 
 function renderProfile() {
   if (profName) profName.textContent = profile.name;
@@ -2235,7 +2080,7 @@ function renderProfile() {
   if (profFormat) profFormat.textContent = profile.format;
   if (profSig) profSig.textContent = profile.sig;
   if (profPhoto) profPhoto.src = profile.photo;
-  if (cdArtist && !spotifyTracks.length && !parseSpotifyUrl(savedSpotifyUrl)) {
+  if (cdArtist && !activeMusic) {
     cdArtist.textContent = profile.name.toUpperCase();
   }
   if (markPill) markPill.textContent = profile.name.split(/\s+/)[0].toUpperCase();
@@ -2252,191 +2097,218 @@ function renderProfile() {
 }
 
 async function syncMusicPlayer() {
-  const sp = parseSpotifyUrl(savedSpotifyUrl);
-  if (spotifyClearBtn) spotifyClearBtn.hidden = !sp && !spotifyTracks.length;
+  clearMusicObjectUrls();
+  let track = publishedMusic;
 
-  if (spotifyTracks.length) {
-    loadCurrentSpotifyTrack(false);
-    return;
+  // Offline/non-editor fallback: check IndexedDB single music track
+  if (!track) {
+    const localRec = await dbGetMusic();
+    if (localRec?.audioBlob) {
+      const audioUrl = URL.createObjectURL(localRec.audioBlob);
+      musicObjectUrls.push(audioUrl);
+      let coverUrl = localRec.coverUrl || "";
+      if (localRec.coverBlob) {
+        coverUrl = URL.createObjectURL(localRec.coverBlob);
+        musicObjectUrls.push(coverUrl);
+      }
+      track = { artist: localRec.artist, title: localRec.title, audioUrl, coverUrl };
+    }
   }
 
-  if (sp) {
-    if (cdArtist) cdArtist.textContent = "SPOTIFY";
-    if (cdTrack) cdTrack.textContent = "LOADING...";
-    spotifyTracks = await resolveSpotifyTracksFromUrl(savedSpotifyUrl);
-    if (spotifyTracks.length) {
-      saveSpotifyTracks(spotifyTracks);
-      if (localEditorActive) syncDataJsonToDisk();
-      loadCurrentSpotifyTrack(false);
+  activeMusic = track && track.audioUrl ? track : null;
+  if (musicClearBtn) musicClearBtn.hidden = !activeMusic;
+
+  if (activeMusic) {
+    if (cdArtist) cdArtist.textContent = (activeMusic.artist || profile.name || "ARTIST").toUpperCase();
+    if (cdTrack) cdTrack.textContent = (activeMusic.title || "MY MUSIC").toUpperCase();
+    if (cdCover) cdCover.src = activeMusic.coverUrl || DEFAULT_COVER_URL;
+    if (musicAudio.src !== new URL(activeMusic.audioUrl, window.location.href).href) {
+      musicAudio.pause();
+      musicAudio.src = activeMusic.audioUrl;
+      musicAudio.currentTime = 0;
+      isMusicPlaying = false;
+      updatePlayButtonVisual();
+      if (cdThumb) cdThumb.style.left = "8%";
     }
     return;
   }
 
-  // No Spotify link saved: stop audio & fall back to gallery preview
   musicAudio.pause();
   musicAudio.removeAttribute("src");
-  spCurrentUri = "";
-  spIsPlaying = false;
+  isMusicPlaying = false;
   updatePlayButtonVisual();
-  if (spController) {
-    try { spController.destroy(); } catch {}
-    spController = null;
-    if (spotifyMount) spotifyMount.innerHTML = "";
-  }
-
   if (cdArtist) cdArtist.textContent = profile.name.toUpperCase();
-  if (!allWorks.length) {
-    if (cdTrack) cdTrack.textContent = isOwner ? "PASTE SPOTIFY LINK" : "NO TRACK";
-    if (cdThumb) cdThumb.style.left = "14%";
-    return;
+  if (cdCover) cdCover.src = DEFAULT_COVER_URL;
+  if (cdTrack) cdTrack.textContent = isOwner ? "UPLOAD MUSIC (♫)" : "NO MUSIC";
+  if (cdThumb) cdThumb.style.left = "14%";
+}
+
+function setSelectedAudioFile(file) {
+  droppedAudioFile = file || null;
+  musAudioLabel.textContent = file ? file.name : "Drop / pilih lagu";
+  document.getElementById("drop-audio-box")?.classList.toggle("has-file", Boolean(file));
+  if (file) {
+    const clean = file.name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim();
+    const parts = clean.split(/\s+-\s+/);
+    if (parts.length >= 2) {
+      if (!musArtistInput.value.trim()) musArtistInput.value = parts[0].trim().slice(0, 40);
+      if (!musTitleInput.value.trim()) musTitleInput.value = parts.slice(1).join(" - ").trim().slice(0, 50);
+    } else if (!musTitleInput.value.trim()) {
+      musTitleInput.value = clean.slice(0, 50);
+    }
   }
-  cdIndex = ((cdIndex % allWorks.length) + allWorks.length) % allWorks.length;
-  const item = allWorks[cdIndex];
-  if (cdTrack) cdTrack.textContent = `${item.title.toUpperCase()} (${item.year || "2026"})`;
-  if (cdCover) cdCover.src = item.thumb || makeGraphicThumb(item.title);
-  const pct = allWorks.length > 1 ? 10 + (cdIndex / (allWorks.length - 1)) * 80 : 50;
-  if (cdThumb) cdThumb.style.left = `${pct.toFixed(1)}%`;
 }
 
-function openSpotifyInput() {
-  if (!isOwner || !spotifyForm) return;
-  spotifyForm.hidden = false;
-  spotifyInput.value = savedSpotifyUrl;
-  spotifyInput.focus();
+function setSelectedMusicCover(file) {
+  droppedCoverFile = file || null;
+  musCoverLabel.textContent = file ? file.name : "Cover (opsional)";
+  document.getElementById("drop-mcover-box")?.classList.toggle("has-file", Boolean(file));
 }
 
-document.getElementById("toggle-spotify-input")?.addEventListener("click", () => {
-  if (!isOwner || !spotifyForm) return;
-  if (spotifyForm.hidden) openSpotifyInput();
-  else spotifyForm.hidden = true;
-});
+wireDropBox(document.getElementById("drop-audio-box"), "audio/", setSelectedAudioFile);
+wireDropBox(document.getElementById("drop-mcover-box"), "image/", setSelectedMusicCover);
+
+musAudioFile?.addEventListener("change", () => setSelectedAudioFile(musAudioFile.files?.[0] || null));
+musCoverFile?.addEventListener("change", () => setSelectedMusicCover(musCoverFile.files?.[0] || null));
+
+function openMusicModal() {
+  if (!isOwner || !musicModal) return;
+  musicError.hidden = true;
+  musArtistInput.value = activeMusic?.artist || "";
+  musTitleInput.value = activeMusic?.title || "";
+  if (musicClearBtn) musicClearBtn.hidden = !activeMusic;
+  musicModal.hidden = false;
+  document.body.style.overflow = "hidden";
+}
+
+function closeMusicModal() {
+  if (!musicModal) return;
+  musicModal.hidden = true;
+  document.body.style.overflow = "";
+}
+
+document.getElementById("open-music-btn")?.addEventListener("click", openMusicModal);
+document.getElementById("music-close")?.addEventListener("click", closeMusicModal);
+document.getElementById("music-scrim")?.addEventListener("click", closeMusicModal);
 
 function handlePlayToggle() {
-  if (spotifyTracks.length) {
-    const tr = spotifyTracks[spTrackIdx];
-    if (tr?.previewUrl) {
-      if (musicAudio.paused) {
-        if (!musicAudio.src) musicAudio.src = tr.previewUrl;
-        musicAudio.play().catch(() => {});
-      } else {
-        musicAudio.pause();
-      }
-      return;
-    }
-    if (spController && spReady) {
-      spController.togglePlay();
-    } else if (tr?.uri) {
-      mountFallbackSpotifyIframe(tr.uri, true);
-    }
+  if (!activeMusic) {
+    if (isOwner) openMusicModal();
     return;
   }
-  if (allWorks.length) openLightbox(cdIndex);
+  if (musicAudio.paused) {
+    musicAudio.play().catch(() => {});
+  } else {
+    musicAudio.pause();
+  }
 }
 
 cdPlayBtn?.addEventListener("click", handlePlayToggle);
 document.getElementById("cd-cover-wrap")?.addEventListener("click", handlePlayToggle);
-document.getElementById("cd-track-box")?.addEventListener("click", () => {
-  if (spotifyTracks.length) handlePlayToggle();
-  else if (isOwner) openSpotifyInput();
-  else if (allWorks.length) openLightbox(cdIndex);
-});
+document.getElementById("cd-track-box")?.addEventListener("click", handlePlayToggle);
 
-// Prev Song (Mundur Lagu)
 document.getElementById("cd-prev")?.addEventListener("click", () => {
-  if (spotifyTracks.length) {
-    switchSpotifyTrack(-1, spIsPlaying || true);
-    return;
-  }
-  cdIndex -= 1;
-  syncMusicPlayer();
+  if (!activeMusic) return;
+  musicAudio.currentTime = Math.max(0, (musicAudio.currentTime || 0) - 10);
 });
 
-// Next Song (Next Lagu)
 document.getElementById("cd-next")?.addEventListener("click", () => {
-  if (spotifyTracks.length) {
-    switchSpotifyTrack(1, spIsPlaying || true);
-    return;
-  }
-  cdIndex += 1;
-  syncMusicPlayer();
+  if (!activeMusic || !musicAudio.duration) return;
+  musicAudio.currentTime = Math.min(musicAudio.duration, (musicAudio.currentTime || 0) + 10);
 });
 
 cdStopBtn?.addEventListener("click", () => {
-  if (spotifyTracks.length) {
-    musicAudio.pause();
-    musicAudio.currentTime = 0;
-    if (spController) {
-      try { spController.pause(); spController.seek(0); } catch {}
-    }
-    spIsPlaying = false;
-    updatePlayButtonVisual();
-    if (cdThumb) cdThumb.style.left = "8%";
-    return;
-  }
-  cdIndex = 0;
-  syncMusicPlayer();
+  if (!activeMusic) return;
+  musicAudio.pause();
+  musicAudio.currentTime = 0;
+  if (cdThumb) cdThumb.style.left = "8%";
 });
 
 document.getElementById("cd-rec")?.addEventListener("click", () => {
-  const tr = spotifyTracks[spTrackIdx];
-  const sp = parseSpotifyUrl(savedSpotifyUrl);
-  const link = trackUriToUrl(tr?.uri) || sp?.canonicalUrl;
-  if (link) {
-    window.open(link, "_blank", "noreferrer");
-  } else if (isOwner) {
-    openSpotifyInput();
-  }
+  if (isOwner) openMusicModal();
 });
 
 cdRail?.addEventListener("click", (e) => {
+  if (!activeMusic || !musicAudio.duration || !Number.isFinite(musicAudio.duration)) return;
   const rect = cdRail.getBoundingClientRect();
   const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-  if (musicAudio.duration && Number.isFinite(musicAudio.duration)) {
-    musicAudio.currentTime = pct * musicAudio.duration;
-    return;
-  }
-  if (spController && spDurationMs) {
-    spController.seek(Math.floor((pct * spDurationMs) / 1000));
-  }
+  musicAudio.currentTime = pct * musicAudio.duration;
 });
 
-spotifyForm?.addEventListener("submit", async (e) => {
+musicForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!isOwner) return;
-  const raw = spotifyInput.value.trim();
-  const parsed = parseSpotifyUrl(raw);
-  if (!parsed) {
-    spotifyInput.setCustomValidity("Masukkan link playlist, track, atau album dari open.spotify.com");
-    spotifyInput.reportValidity();
+  musicError.hidden = true;
+
+  const audioFile = droppedAudioFile || musAudioFile.files?.[0] || null;
+  const coverFile = droppedCoverFile || musCoverFile.files?.[0] || null;
+  const artist = musArtistInput.value.trim() || profile.name || "Artist";
+  const title = musTitleInput.value.trim() || "My Music";
+
+  if (!audioFile && !activeMusic) {
+    musicError.textContent = "Pilih file lagu dulu (MP3 / WAV / M4A).";
+    musicError.hidden = false;
     return;
   }
-  spotifyInput.setCustomValidity("");
-  savedSpotifyUrl = raw;
-  saveSpotifyUrl(raw);
-  spotifyForm.hidden = true;
-  if (cdArtist) cdArtist.textContent = "LOADING...";
-  if (cdTrack) cdTrack.textContent = "MENGAMBIL LAGU...";
 
-  spTrackIdx = 0;
-  spotifyTracks = await resolveSpotifyTracksFromUrl(raw);
-  saveSpotifyTracks(spotifyTracks);
-  await syncDataJsonToDisk();
-  loadCurrentSpotifyTrack(false);
-  if (spotifyClearBtn) spotifyClearBtn.hidden = false;
+  musicSubmit.disabled = true;
+  musicSubmit.textContent = "Menyimpan...";
+
+  try {
+    if (localEditorActive) {
+      let audioUrl = publishedMusic?.audioUrl || "";
+      if (audioFile) {
+        const oldAudio = audioUrl;
+        audioUrl = await uploadMediaToDisk(audioFile, audioFile.name || "music.mp3");
+        await deleteMediaFromDisk(oldAudio);
+      }
+      let coverUrl = publishedMusic?.coverUrl || "";
+      if (coverFile) {
+        const oldCover = coverUrl;
+        coverUrl = await uploadMediaToDisk(coverFile, coverFile.name || "music_cover.jpg");
+        await deleteMediaFromDisk(oldCover);
+      }
+      publishedMusic = { artist, title, audioUrl, coverUrl };
+      await syncDataJsonToDisk();
+    } else {
+      const prevLocal = await dbGetMusic();
+      await dbPutMusic({
+        artist,
+        title,
+        audioBlob: audioFile || prevLocal?.audioBlob,
+        coverBlob: coverFile || prevLocal?.coverBlob || null,
+        coverUrl: prevLocal?.coverUrl || ""
+      });
+    }
+
+    musicForm.reset();
+    setSelectedAudioFile(null);
+    setSelectedMusicCover(null);
+    closeMusicModal();
+    await syncMusicPlayer();
+  } catch (err) {
+    musicError.textContent = err?.message || "Gagal menyimpan file lagu.";
+    musicError.hidden = false;
+  } finally {
+    musicSubmit.disabled = false;
+    musicSubmit.textContent = "Simpan Musik";
+  }
 });
 
-spotifyInput?.addEventListener("input", () => spotifyInput.setCustomValidity(""));
-
-spotifyClearBtn?.addEventListener("click", async () => {
-  savedSpotifyUrl = "";
-  spotifyTracks = [];
-  spTrackIdx = 0;
-  saveSpotifyUrl("");
-  saveSpotifyTracks([]);
-  await syncDataJsonToDisk();
-  spotifyInput.value = "";
-  spotifyForm.hidden = true;
-  syncMusicPlayer();
+musicClearBtn?.addEventListener("click", async () => {
+  if (!isOwner) return;
+  if (localEditorActive && publishedMusic) {
+    await deleteMediaFromDisk(publishedMusic.audioUrl);
+    await deleteMediaFromDisk(publishedMusic.coverUrl);
+    publishedMusic = null;
+    await syncDataJsonToDisk();
+  }
+  await dbPutMusic(null);
+  musicForm.reset();
+  setSelectedAudioFile(null);
+  setSelectedMusicCover(null);
+  closeMusicModal();
+  await syncMusicPlayer();
 });
 
 // Photo upload directly on ID Card

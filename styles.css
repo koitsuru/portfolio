@@ -776,14 +776,6 @@ body:not(.is-owner) .id-photo-wrap {
   cursor: pointer;
 }
 
-.win95-title-btn.btn-drawer {
-  background: #c0c0c0;
-}
-
-.win95-title-btn.btn-drawer[hidden] {
-  display: none;
-}
-
 .win95-title-btn:hover {
   filter: brightness(1.08);
 }
@@ -962,98 +954,6 @@ body:not(.is-owner) .id-photo-wrap {
 .win95-btn.btn-rec-dot {
   color: #cc1414;
   font-size: 0.86rem;
-}
-
-/* Hidden Spotify IFrame Engine (keeps classic Win95 UI 100% clean, zero black gap!) */
-.win95-spotify-bar[hidden] {
-  display: none;
-}
-
-.win95-spotify-engine {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 0;
-  overflow: hidden;
-}
-
-.win95-spotify-engine:not(.is-open) iframe {
-  width: 1px !important;
-  height: 1px !important;
-  border: 0 !important;
-}
-
-.win95-spotify-engine.is-open {
-  position: relative;
-  top: auto;
-  left: auto;
-  width: 100%;
-  height: 168px;
-  clip-path: none;
-  opacity: 1;
-  pointer-events: auto;
-  z-index: 3;
-  padding: 0 8px 8px;
-}
-
-.win95-spotify-engine.is-open iframe {
-  width: 100% !important;
-  height: 152px !important;
-  border: 0;
-  display: block;
-  border-radius: 0 !important;
-  border-top: 2px solid #404040;
-  border-left: 2px solid #404040;
-  border-right: 2px solid #ffffff;
-  border-bottom: 2px solid #ffffff;
-}
-
-.win95-spotify-bar {
-  display: flex;
-  gap: 5px;
-  padding: 0 8px 8px;
-}
-
-.win95-spotify-bar input {
-  flex: 1;
-  min-width: 0;
-  font-family: "MS Sans Serif", Tahoma, sans-serif;
-  font-size: 0.74rem;
-  padding: 4px 6px;
-  background: #ffffff;
-  color: #000000;
-  border-top: 2px solid #404040;
-  border-left: 2px solid #404040;
-  border-right: 2px solid #ffffff;
-  border-bottom: 2px solid #ffffff;
-  outline: none;
-}
-
-.win95-bar-btn {
-  padding: 0 10px;
-  height: 25px;
-  background: #c0c0c0;
-  color: #000000;
-  font-family: "MS Sans Serif", Tahoma, sans-serif;
-  font-size: 0.74rem;
-  font-weight: 700;
-  border-top: 2px solid #ffffff;
-  border-left: 2px solid #ffffff;
-  border-right: 2px solid #404040;
-  border-bottom: 2px solid #404040;
-  cursor: pointer;
-}
-
-.win95-bar-btn:active {
-  border-top: 2px solid #404040;
-  border-left: 2px solid #404040;
-  border-right: 2px solid #ffffff;
-  border-bottom: 2px solid #ffffff;
 }
 
 /* ======================================================

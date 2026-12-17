@@ -130,7 +130,7 @@
           </div>
         </div>
 
-        <!-- 2. Retro Windows 95 "my favorite music" Widget (Powered by Spotify IFrame API) -->
+        <!-- 2. Retro Windows 95 "my favorite music" Widget (1 Uploaded Track) -->
         <div class="win95-player" id="win95-player" aria-label="my favorite music">
           <div class="win95-titlebar">
             <div class="win95-title-left">
@@ -143,14 +143,13 @@
               <span>my favorite music</span>
             </div>
             <div class="win95-win-btns">
-              <button id="toggle-spotify-input" class="win95-title-btn owner-only" type="button" title="Masukin link Spotify" aria-label="Masukin link Spotify">♫</button>
+              <button id="open-music-btn" class="win95-title-btn owner-only" type="button" title="Upload musik" aria-label="Upload musik">♫</button>
               <span aria-hidden="true">_</span>
               <span aria-hidden="true">□</span>
               <span aria-hidden="true">×</span>
             </div>
           </div>
 
-          <!-- Always-On Authentic Win95 Retro CD Player UI -->
           <div class="win95-body" id="win95-classic-body">
             <div class="win95-cover" id="cd-cover-wrap" title="Putar / jeda musik">
               <img
@@ -173,7 +172,7 @@
               <div class="win95-field">
                 <span class="win95-lbl">Track:</span>
                 <div class="win95-select" id="cd-track-box" role="button" tabindex="0">
-                  <span id="cd-track">NO PLAYLIST</span>
+                  <span id="cd-track">NO MUSIC</span>
                   <span class="win95-drive">&lt;D:&gt;</span>
                   <span class="win95-drop">▼</span>
                 </div>
@@ -186,32 +185,14 @@
               </div>
 
               <div class="win95-btn-row">
-                <button id="cd-prev" class="win95-btn" type="button" title="Lagu sebelumnya" aria-label="Lagu sebelumnya">◀◀</button>
-                <button id="cd-next" class="win95-btn" type="button" title="Lagu berikutnya" aria-label="Lagu berikutnya">▶▶</button>
+                <button id="cd-prev" class="win95-btn" type="button" title="Mundur 10 detik" aria-label="Mundur">◀◀</button>
+                <button id="cd-next" class="win95-btn" type="button" title="Maju 10 detik" aria-label="Maju">▶▶</button>
                 <button id="cd-play" class="win95-btn" type="button" title="Putar / Jeda" aria-label="Putar">▶</button>
                 <button id="cd-stop" class="win95-btn is-focused" type="button" title="Stop" aria-label="Stop">■</button>
-                <button id="cd-rec" class="win95-btn btn-rec-dot" type="button" title="Buka lagu di Spotify" aria-label="Buka di Spotify">●</button>
+                <button id="cd-rec" class="win95-btn btn-rec-dot" type="button" title="Upload musik" aria-label="Upload musik">●</button>
               </div>
             </div>
           </div>
-
-          <!-- Hidden / Optional Compact Spotify Engine (No ugly black gap!) -->
-          <div class="win95-spotify-engine" id="win95-spotify-engine">
-            <div id="spotify-embed-mount"></div>
-          </div>
-
-          <!-- Owner-Only Inline Win95 Spotify URL Input Bar -->
-          <form id="spotify-form" class="win95-spotify-bar" hidden>
-            <input
-              id="spotify-url-input"
-              type="url"
-              placeholder="Paste link playlist / track / album Spotify..."
-              aria-label="Link playlist Spotify"
-              required
-            />
-            <button type="submit" class="win95-bar-btn">OK</button>
-            <button type="button" id="spotify-clear-btn" class="win95-bar-btn" title="Hapus Spotify" hidden>✕</button>
-          </form>
         </div>
       </section>
 
@@ -429,6 +410,46 @@
       <form id="cat-assign-form" class="upload-form">
         <ul id="cat-assign-list" class="cat-assign-list"></ul>
         <button type="submit" class="upload-submit">Simpan</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Upload 1 Music Track Modal (Owner Mode) -->
+  <div id="music-modal" class="upload-modal" role="dialog" aria-modal="true" aria-labelledby="music-heading" hidden>
+    <div class="upload-scrim" id="music-scrim"></div>
+    <div class="upload-sheet owner-sheet" style="width: min(100%, 440px);">
+      <div class="upload-head">
+        <h2 id="music-heading">Upload Musik</h2>
+        <button id="music-close" class="upload-x" type="button" aria-label="Tutup">×</button>
+      </div>
+      <form id="music-form" class="upload-form">
+        <div class="form-row">
+          <label id="drop-audio-box" class="drop-box" for="mus-audio-file">
+            <input id="mus-audio-file" type="file" accept="audio/*" hidden />
+            <strong id="mus-audio-label">Drop / pilih lagu</strong>
+            <small>MP3 / WAV / M4A / OGG</small>
+          </label>
+          <label id="drop-mcover-box" class="drop-box" for="mus-cover-file">
+            <input id="mus-cover-file" type="file" accept="image/*" hidden />
+            <strong id="mus-cover-label">Cover (opsional)</strong>
+            <small>JPG / PNG</small>
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="field">
+            <span>Artist</span>
+            <input id="mus-artist" type="text" placeholder="Nama artis" maxlength="40" />
+          </label>
+          <label class="field">
+            <span>Judul Lagu</span>
+            <input id="mus-title" type="text" placeholder="Judul lagu" maxlength="50" />
+          </label>
+        </div>
+        <p id="music-error" class="upload-error" hidden></p>
+        <div class="form-row">
+          <button type="submit" id="music-submit" class="upload-submit">Simpan Musik</button>
+          <button type="button" id="music-clear-btn" class="mini-manage-btn btn-danger" style="font-size:0.85rem;" hidden>Hapus Musik</button>
+        </div>
       </form>
     </div>
   </div>
