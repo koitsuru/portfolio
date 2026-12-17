@@ -2108,6 +2108,46 @@ body:not(.is-owner) .id-photo-wrap {
   cursor: pointer;
 }
 
+.cat-assign-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.cat-assign-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: #ffffff;
+  border: 2px solid var(--ink);
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.86rem;
+}
+
+.cat-assign-row:has(input:checked) {
+  background: var(--lime);
+}
+
+.cat-assign-row input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ink);
+  flex-shrink: 0;
+}
+
+.cat-assign-row small {
+  margin-left: auto;
+  font-size: 0.72rem;
+  opacity: 0.7;
+}
+
 /* Dark Cinema Lightbox */
 .lightbox[hidden] {
   display: none;

@@ -1268,7 +1268,8 @@ addCatForm?.addEventListener("submit", async (e) => {
   const name = newCatInput.value.trim();
   if (!name) return;
   const exists = categories.some((c) => c.toLowerCase() === name.toLowerCase());
-  if (!exists && name.toLowerCase() !== "all") {
+  const isNew = !exists && name.toLowerCase() !== "all";
+  if (isNew) {
     categories.push(name);
     saveCategories(categories);
     await syncDataJsonToDisk();
@@ -1280,6 +1281,84 @@ addCatForm?.addEventListener("submit", async (e) => {
   populateUploadCategorySelect();
   renderClusters();
   renderManageList();
+  if (isNew && allWorks.length) {
+    openCatAssignModal(activeCategory);
+  }
+});
+
+// Shared helper to update a work's category across publishedWorks / IndexedDB / defaults
+async function setWorkCategory(id, isUser, nextCat, skipSync = false) {
+  const pubRec = publishedWorks.find((r) => r.id === id);
+  if (pubRec) {
+    pubRec.category = nextCat;
+  } else if (isUser) {
+    const rec = userRecords.find((r) => r.id === id);
+    if (rec) {
+      rec.category = nextCat;
+      await dbPut(rec);
+    }
+  } else {
+    const map = getDefaultCatMap();
+    map[id] = nextCat;
+    saveDefaultCatMap(map);
+  }
+  if (!skipSync) await syncDataJsonToDisk();
+}
+
+const catAssignModal = document.getElementById("cat-assign-modal");
+const catAssignHeading = document.getElementById("cat-assign-heading");
+const catAssignList = document.getElementById("cat-assign-list");
+const catAssignForm = document.getElementById("cat-assign-form");
+let assignTargetCategory = "";
+
+function openCatAssignModal(catName) {
+  if (!isOwner || !catAssignModal) return;
+  assignTargetCategory = catName;
+  catAssignHeading.textContent = `Pilih Video → ${catName}`;
+  catAssignList.innerHTML = allWorks
+    .map((item) => {
+      const checked = item.category === catName ? " checked" : "";
+      const curTag = item.category && item.category !== catName ? `<small>${esc(item.category)}</small>` : "";
+      return `
+      <li>
+        <label class="cat-assign-row">
+          <input type="checkbox" value="${esc(item.id)}" data-is-user="${item.isUserUpload ? "1" : "0"}"${checked} />
+          <span>${esc(item.title)}</span>
+          ${curTag}
+        </label>
+      </li>`;
+    })
+    .join("");
+  catAssignModal.hidden = false;
+  document.body.style.overflow = "hidden";
+}
+
+function closeCatAssignModal() {
+  if (!catAssignModal) return;
+  catAssignModal.hidden = true;
+  document.body.style.overflow = "";
+}
+
+document.getElementById("cat-assign-close")?.addEventListener("click", closeCatAssignModal);
+document.getElementById("cat-assign-scrim")?.addEventListener("click", closeCatAssignModal);
+
+catAssignForm?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!isOwner || !assignTargetCategory) return;
+  const boxes = [...catAssignList.querySelectorAll('input[type="checkbox"]')];
+  for (const box of boxes) {
+    const id = box.value;
+    const isUser = box.dataset.isUser === "1";
+    const work = allWorks.find((w) => w.id === id);
+    if (box.checked) {
+      await setWorkCategory(id, isUser, assignTargetCategory, true);
+    } else if (work?.category === assignTargetCategory) {
+      await setWorkCategory(id, isUser, "", true);
+    }
+  }
+  await syncDataJsonToDisk();
+  closeCatAssignModal();
+  await refreshGalleryFromDb();
 });
 
 // =========================================================================
@@ -1459,24 +1538,7 @@ function renderManageList() {
 
   uploadedList.querySelectorAll("[data-cat-id]").forEach((sel) => {
     sel.addEventListener("change", async () => {
-      const id = sel.dataset.catId;
-      const nextCat = sel.value;
-      const pubRec = publishedWorks.find((r) => r.id === id);
-      if (pubRec) {
-        pubRec.category = nextCat;
-        await syncDataJsonToDisk();
-      } else if (sel.dataset.isUser === "1") {
-        const rec = userRecords.find((r) => r.id === id);
-        if (rec) {
-          rec.category = nextCat;
-          await dbPut(rec);
-        }
-      } else {
-        const map = getDefaultCatMap();
-        map[id] = nextCat;
-        saveDefaultCatMap(map);
-        await syncDataJsonToDisk();
-      }
+      await setWorkCategory(sel.dataset.catId, sel.dataset.isUser === "1", sel.value);
       await refreshGalleryFromDb();
     });
   });
@@ -1799,6 +1861,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     if (!ownerModal.hidden) closeOwnerModal();
     if (!profileModal.hidden) closeProfileModal();
+    if (catAssignModal && !catAssignModal.hidden) closeCatAssignModal();
     if (!uploadModal.hidden) closeUploadModal();
     if (!lightbox.hidden) closeLightbox();
     return;
@@ -1835,6 +1898,7 @@ function setOwnerMode(active) {
   if (!isOwner && addCatForm) {
     addCatForm.hidden = true;
   }
+  if (!isOwner) closeCatAssignModal();
   renderCategoryPanel();
   renderClusters();
   syncMusicPlayer();
