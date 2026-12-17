@@ -5,6 +5,8 @@
     "city": "Jakarta, ID",
     "format": "24 FPS / Digital",
     "sig": "Bima :)",
+    "instagram": "https://instagram.com",
+    "email": "bima@example.com",
     "photo": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=500&q=80"
   },
   "music": null,
@@ -20,5 +22,59 @@
     "def_hujan"
   ],
   "defaultCatMap": {},
-  "works": []
+  "layoutMap": {
+    "work_1797514526187": {
+      "xPct": 48.52,
+      "yPx": 23,
+      "wPct": 48.62,
+      "z": 51
+    },
+    "work_1797514566073": {
+      "xPct": 4.89,
+      "yPx": 550,
+      "wPct": 56.12,
+      "z": 48
+    },
+    "work_1797514613820": {
+      "xPct": 1.77,
+      "yPx": 30,
+      "wPct": 43.64,
+      "z": 50
+    }
+  },
+  "works": [
+    {
+      "id": "work_1797514613820",
+      "createdAt": 1797514614075,
+      "title": "Sifu Dimsum promo",
+      "year": "2026",
+      "category": "Umum",
+      "frameStyle": "filmstrip",
+      "aspectRatio": 1.5138888888888888,
+      "videoUrl": "media/1797514613823_Sifus.mp4",
+      "thumbUrl": "media/1797514614073_1797514566323_work_1797514566073_thumb.jpg"
+    },
+    {
+      "id": "work_1797514566073",
+      "createdAt": 1797514566326,
+      "title": "Sifu Dimsum - Market Day teaser",
+      "year": "2026",
+      "category": "Umum",
+      "frameStyle": "filmstrip",
+      "aspectRatio": 1.3333333333333333,
+      "videoUrl": "media/1797514566075_Market_Day_teaser.mp4",
+      "thumbUrl": "media/1797514566323_work_1797514566073_thumb.jpg"
+    },
+    {
+      "id": "work_1797514526187",
+      "createdAt": 1797514526466,
+      "title": "MAPS25 Teaser",
+      "year": "2026",
+      "category": "Umum",
+      "frameStyle": "cobalt",
+      "aspectRatio": 1.3333333333333333,
+      "videoUrl": "media/1797514526194_MAP2.mp4",
+      "thumbUrl": "media/1797514526463_work_1797514526187_thumb.jpg"
+    }
+  ]
 }
