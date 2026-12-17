@@ -266,8 +266,9 @@ async function loadPublishedDataJson() {
     if (typeof data.spotifyUrl === "string") {
       savedSpotifyUrl = data.spotifyUrl;
     }
-    if (Array.isArray(data.categories) && data.categories.length) {
+    if (Array.isArray(data.categories)) {
       categories = data.categories;
+      saveCategories(categories);
     }
     if (Array.isArray(data.hiddenDefaultIds)) {
       saveHiddenDefaults(new Set(data.hiddenDefaultIds));
@@ -284,8 +285,9 @@ async function loadPublishedDataJson() {
 function loadCategories() {
   try {
     const raw = localStorage.getItem(CATEGORIES_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
-    return Array.isArray(parsed) && parsed.length ? parsed : [...DEFAULT_CATEGORIES];
+    if (raw === null) return [...DEFAULT_CATEGORIES];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [...DEFAULT_CATEGORIES];
   } catch {
     return [...DEFAULT_CATEGORIES];
   }
@@ -973,14 +975,14 @@ function renderCategoryPanel() {
   });
 
   playlistChips.querySelectorAll("[data-del-cat]").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
+    btn.addEventListener("click", async (e) => {
       e.stopPropagation();
       if (!isOwner) return;
       const targetCat = btn.dataset.delCat;
       categories = categories.filter((c) => c !== targetCat);
       saveCategories(categories);
       if (activeCategory === targetCat) activeCategory = "All";
-      syncDataJsonToDisk();
+      await syncDataJsonToDisk();
       renderCategoryPanel();
       populateUploadCategorySelect();
       renderClusters();
@@ -1016,7 +1018,7 @@ document.getElementById("cancel-cat-btn")?.addEventListener("click", () => {
   if (addCatForm) addCatForm.hidden = true;
 });
 
-addCatForm?.addEventListener("submit", (e) => {
+addCatForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!isOwner) return;
   const name = newCatInput.value.trim();
@@ -1025,7 +1027,7 @@ addCatForm?.addEventListener("submit", (e) => {
   if (!exists && name.toLowerCase() !== "all") {
     categories.push(name);
     saveCategories(categories);
-    syncDataJsonToDisk();
+    await syncDataJsonToDisk();
   }
   activeCategory = categories.find((c) => c.toLowerCase() === name.toLowerCase()) || name;
   addCatForm.hidden = true;
