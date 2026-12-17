@@ -8,10 +8,35 @@ echo   PUSH UPDATE PORTOFOLIO KE GITHUB (koitsuru)
 echo ========================================================
 echo.
 
-:: Pisahkan kredensial repo ini dari akun GitHub lain di PC
-git config credential.useHttpPath true
+:: Cek apakah Git sudah terpasang di laptop ini
+where git >nul 2>&1
+if errorlevel 1 (
+  echo [ERROR] Git belum terpasang di laptop ini.
+  echo Download dan install dulu di: https://git-scm.com/download/win
+  pause
+  exit /b 1
+)
 
-:: Pastikan sudah terhubung ke repository GitHub (origin)
+:: Auto-setup .git jika folder ini hasil Download ZIP (belum ada folder .git)
+if not exist ".git" (
+  echo [Setup Awal] Folder .git belum ada, menghubungkan otomatis ke GitHub...
+  git init -b main
+  git remote add origin https://github.com/koitsuru/portfolio.git
+  git config credential.useHttpPath true
+  git fetch origin main >nul 2>&1
+  if not errorlevel 1 (
+    git reset --soft origin/main >nul 2>&1
+  )
+)
+
+:: Pastikan identitas commit & kredensial aman di laptop baru
+git config credential.useHttpPath true
+git config user.name >nul 2>&1
+if errorlevel 1 git config user.name "koitsuru"
+git config user.email >nul 2>&1
+if errorlevel 1 git config user.email "koitsuru@users.noreply.github.com"
+
+:: Pastikan remote origin mengarah ke koitsuru/portfolio
 git remote get-url origin >nul 2>&1
 if errorlevel 1 (
   git remote add origin https://github.com/koitsuru/portfolio.git
@@ -40,12 +65,13 @@ if errorlevel 1 (
   exit /b 1
 )
 
-echo [3/3] Mengirim ke GitHub (branch main)...
+echo [3/3] Sinkronisasi dan mengirim ke GitHub (branch main)...
+git pull --rebase --autostash origin main >nul 2>&1
 git push -u origin main
 if errorlevel 1 (
   echo.
-  echo [ERROR] Push gagal. Pastikan repo https://github.com/koitsuru/portfolio sudah dibuat
-  echo dan login GitHub pakai akun koitsuru saat popup muncul.
+  echo [ERROR] Push gagal. Pastikan koneksi internet aktif dan login GitHub
+  echo pakai akun koitsuru saat popup login muncul.
   pause
   exit /b 1
 )
