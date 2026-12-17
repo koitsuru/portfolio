@@ -1,0 +1,2240 @@
+:root {
+  --concrete: #d6d5d0;
+  --graph-bg: #efece4;
+  --paper: #faf8f2;
+  --ink: #111111;
+  --lime: #c8ff00;
+  --blue: #0038ff;
+  --magenta: #ff2ef5;
+  --red: #e31e24;
+  --orange: #ff5500;
+  --yellow: #ffe02e;
+  --cyan: #2ad4ff;
+
+  --font-heavy: "Archivo Black", sans-serif;
+  --font-display: "Bricolage Grotesque", sans-serif;
+  --font-hand: "Caveat", cursive;
+  --font-pixel: "Silkscreen", monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background-color: var(--concrete);
+  color: var(--ink);
+  font-family: var(--font-display);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Photocopy paper grain */
+.paper-grain {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 900;
+  opacity: 0.06;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Minimal Floating Corners */
+.corner-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 260;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  pointer-events: none;
+}
+
+.artist-mark,
+.contact-stickers {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.artist-mark {
+  text-decoration: none;
+  color: var(--ink);
+}
+
+.mark-pill {
+  font-family: var(--font-heavy);
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  padding: 4px 13px;
+  box-shadow: 4px 4px 0 var(--ink);
+  transform: rotate(-2.5deg);
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+
+.artist-mark:hover .mark-pill {
+  transform: rotate(0deg) translateY(-1px);
+}
+
+.mark-tape {
+  font-family: var(--font-hand);
+  font-size: 1.22rem;
+  font-weight: 700;
+  background: var(--lime);
+  border: 2px solid var(--ink);
+  padding: 1px 10px;
+  transform: rotate(3deg);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.mini-tag {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.84rem;
+  text-decoration: none;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  padding: 7px 14px;
+  box-shadow: 3px 3px 0 var(--ink);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.mini-tag:hover {
+  transform: translate(-2px, -2px) rotate(-1.5deg);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+
+.tag-yellow {
+  background: var(--yellow);
+  transform: rotate(-2deg);
+}
+
+.tag-blue {
+  background: var(--blue);
+  color: #ffffff;
+  transform: rotate(2.2deg);
+}
+
+.tag-orange {
+  background: var(--orange);
+  color: #ffffff;
+  transform: rotate(1.5deg);
+  cursor: pointer;
+}
+
+.tag-ink {
+  background: var(--ink);
+  color: var(--lime);
+  transform: rotate(-1deg);
+  cursor: pointer;
+}
+
+/* Owner-only controls: hidden from public visitors */
+body:not(.is-owner) .owner-only {
+  display: none !important;
+}
+
+body:not(.is-owner) .id-photo-wrap {
+  cursor: default;
+  pointer-events: none;
+}
+
+.owner-sheet {
+  width: min(100%, 340px);
+}
+
+/* Main Zine Canvas */
+.zine-canvas {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* Loose Draggable Die-Cut Sticker Stage */
+.sticker-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 65;
+}
+
+.diecut {
+  position: absolute;
+  pointer-events: auto;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+  transform: rotate(var(--r, 0deg));
+  filter: drop-shadow(0 6px 7px rgba(0, 0, 0, 0.24));
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.diecut:hover {
+  transform: rotate(calc(var(--r, 0deg) + 5deg)) scale(1.06);
+  z-index: 120;
+}
+
+.diecut.dragging {
+  cursor: grabbing;
+  transition: none;
+  transform: rotate(calc(var(--r, 0deg) + 2deg)) scale(1.1);
+  filter: drop-shadow(0 16px 18px rgba(0, 0, 0, 0.34));
+  z-index: 150;
+}
+
+.diecut.pop-in {
+  animation: stampPop 0.26s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+@keyframes stampPop {
+  0% { transform: scale(1.45) rotate(calc(var(--r, 0deg) - 10deg)); opacity: 0.4; }
+  100% { transform: scale(1) rotate(var(--r, 0deg)); opacity: 1; }
+}
+
+.sticker-24fps {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--magenta);
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 0.94rem;
+  padding: 8px 14px;
+  border: 4px solid #ffffff;
+  outline: 1.5px solid rgba(0, 0, 0, 0.18);
+}
+
+.sticker-tape-word {
+  background: #00d166;
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 0.78rem;
+  padding: 6px 12px;
+  border: 4px solid #ffffff;
+  letter-spacing: 0.04em;
+}
+
+.sticker-colorbar {
+  display: flex;
+  flex-direction: column;
+  width: 20px;
+  border: 3.5px solid #ffffff;
+  background: #ffffff;
+}
+
+.sticker-colorbar span {
+  height: 24px;
+  display: block;
+}
+
+.sticker-checker-patch {
+  width: 58px;
+  height: 58px;
+  border: 4px solid #ffffff;
+  background-image: conic-gradient(var(--red) 90deg, #fff 90deg 180deg, var(--red) 180deg 270deg, #fff 270deg);
+  background-size: 24px 24px;
+}
+
+/* ======================================================
+   3 DISTINCT COLLAGE ZONES (BREAKS MONOTONY!)
+   ====================================================== */
+.zone {
+  position: relative;
+  width: 100%;
+  padding: 96px 4.5vw 108px;
+}
+
+/* Zone 1: Matte Concrete Collage Board */
+.zone-concrete {
+  background-color: var(--concrete);
+  background-image: radial-gradient(rgba(17, 17, 17, 0.12) 1px, transparent 1px);
+  background-size: 24px 24px;
+  padding-top: 98px;
+  padding-bottom: 132px;
+}
+
+/* Zone 2: Torn-Paper Crimson Red Riso Band */
+.zone-crimson {
+  background-color: var(--red);
+  margin-top: -48px;
+  padding-top: 128px;
+  padding-bottom: 138px;
+  z-index: 15;
+  clip-path: polygon(
+    0% 2.8%, 4% 0.6%, 9% 2.4%, 14% 0.4%, 20% 2.2%, 27% 0.2%, 34% 2.5%, 41% 0.5%,
+    48% 2.1%, 55% 0.3%, 63% 2.4%, 71% 0.4%, 78% 2.3%, 85% 0.6%, 92% 2.5%, 97% 0.8%, 100% 2.2%,
+    100% 97.6%, 95% 99.6%, 89% 97.4%, 82% 99.4%, 75% 97.2%, 67% 99.5%, 59% 97.5%, 51% 99.6%,
+    43% 97.4%, 35% 99.5%, 27% 97.3%, 19% 99.4%, 11% 97.5%, 5% 99.3%, 0% 97.4%
+  );
+}
+
+.riso-halftone {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.18;
+  background-image: radial-gradient(#111111 1.6px, transparent 1.6px);
+  background-size: 10px 10px;
+}
+
+/* Zone 3: Architectural Graph Paper + Acid Lime Slash */
+.zone-graph {
+  background-color: var(--graph-bg);
+  background-image:
+    linear-gradient(to right, rgba(0, 56, 255, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 56, 255, 0.11) 1px, transparent 1px);
+  background-size: 32px 32px;
+  margin-top: -46px;
+  padding-top: 130px;
+  padding-bottom: 140px;
+  z-index: 10;
+}
+
+.bg-lime-slash {
+  position: absolute;
+  top: 26%;
+  left: -8%;
+  width: 116%;
+  height: 120px;
+  background: var(--lime);
+  border-top: 3px solid var(--ink);
+  border-bottom: 3px solid var(--ink);
+  transform: rotate(-5.5deg);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.scissor-line {
+  position: absolute;
+  top: 66px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--font-pixel);
+  font-size: 0.78rem;
+  letter-spacing: 0.24em;
+  color: rgba(17, 17, 17, 0.48);
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Background Oversized Graphic Elements */
+.bg-giant-type {
+  position: absolute;
+  top: 12px;
+  left: -18px;
+  font-family: var(--font-heavy);
+  font-size: clamp(6.5rem, 19vw, 17rem);
+  line-height: 0.82;
+  letter-spacing: -0.05em;
+  color: transparent;
+  -webkit-text-stroke: 2.5px rgba(17, 17, 17, 0.14);
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+}
+
+.type-red-outline {
+  top: auto;
+  bottom: 16px;
+  left: auto;
+  right: -12px;
+  -webkit-text-stroke: 3px rgba(255, 255, 255, 0.26);
+}
+
+.bg-doodle {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.doodle-halo {
+  width: min(42vw, 420px);
+  top: 38px;
+  right: 18%;
+  transform: rotate(-8deg);
+}
+
+.doodle-arrow {
+  width: 170px;
+  top: 62px;
+  left: 44%;
+  transform: rotate(10deg);
+}
+
+/* Vintage Ticket Stub Graphic */
+.bg-ticket {
+  position: absolute;
+  bottom: 62px;
+  right: 6%;
+  width: 172px;
+  background: var(--yellow);
+  border: 2.5px solid var(--ink);
+  padding: 10px 12px;
+  transform: rotate(7deg);
+  box-shadow: 5px 5px 0 var(--ink);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.ticket-top {
+  font-family: var(--font-pixel);
+  font-size: 0.68rem;
+  border-bottom: 2px dashed var(--ink);
+  padding-bottom: 4px;
+  margin-bottom: 6px;
+}
+
+.ticket-code {
+  font-family: var(--font-heavy);
+  font-size: 0.85rem;
+  margin-bottom: 8px;
+}
+
+.ticket-bars {
+  height: 18px;
+  background: repeating-linear-gradient(
+    to right,
+    #111 0 3px,
+    transparent 3px 6px,
+    #111 6px 8px,
+    transparent 8px 13px
+  );
+}
+
+/* ======================================================
+   TOP PROFILE DESK: VINTAGE LICENSE ID + WIN95 CD PLAYER
+   ====================================================== */
+.profile-desk {
+  position: relative;
+  z-index: 30;
+  max-width: 1220px;
+  margin: 0 auto 74px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 24px 28px;
+}
+
+/* 1. Vintage Travel/Film License ID Card */
+.id-card {
+  position: relative;
+  width: min(100%, 570px);
+  background-color: #f1e8ce;
+  background-image:
+    radial-gradient(circle at 24% 96%, rgba(210, 152, 74, 0.34), transparent 44%),
+    radial-gradient(circle at 88% 82%, rgba(190, 178, 86, 0.25), transparent 36%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.35), rgba(186, 165, 118, 0.16));
+  border-radius: 16px;
+  border: 1.5px solid #9d9174;
+  padding: 32px 34px 30px;
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.24), inset 0 0 0 4px rgba(255, 252, 240, 0.45);
+  transform: rotate(-1.5deg);
+  color: #191612;
+  transition: transform 0.22s ease;
+}
+
+.id-card:hover {
+  transform: rotate(-0.4deg) translateY(-2px);
+}
+
+.id-stars-top,
+.id-stars-bottom {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  text-align: justify;
+  font-size: 13px;
+  letter-spacing: 0.48em;
+  line-height: 1;
+  color: #1a1815;
+  overflow: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+.id-stars-top { top: 9px; }
+.id-stars-bottom { bottom: 9px; }
+
+.id-stars-left,
+.id-stars-right {
+  position: absolute;
+  top: 28px;
+  bottom: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 13px;
+  line-height: 1;
+  color: #1a1815;
+  pointer-events: none;
+  user-select: none;
+}
+.id-stars-left { left: 10px; }
+.id-stars-right { right: 10px; }
+
+.id-edit-btn {
+  position: absolute;
+  top: 26px;
+  right: 26px;
+  z-index: 6;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid #191612;
+  background: rgba(250, 248, 242, 0.88);
+  color: #191612;
+  font-size: 0.85rem;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  opacity: 0.65;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.id-edit-btn:hover {
+  opacity: 1;
+  background: var(--lime);
+}
+
+.id-inner {
+  display: grid;
+  grid-template-columns: 184px 1fr;
+  gap: 22px;
+  align-items: center;
+}
+
+.id-photo-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.id-photo-wrap {
+  width: 100%;
+  aspect-ratio: 1 / 1.12;
+  background: #e5ecf4;
+  border: 1.5px solid rgba(25, 22, 18, 0.25);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.16);
+  overflow: hidden;
+  cursor: pointer;
+  display: block;
+  position: relative;
+}
+
+.id-photo-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  filter: contrast(1.04) saturate(0.95);
+  transition: transform 0.25s ease;
+}
+
+.id-photo-wrap:hover img {
+  transform: scale(1.03);
+}
+
+.id-photo-cap {
+  margin-top: 5px;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+  font-size: 0.72rem;
+  color: #363026;
+  text-align: center;
+}
+
+.id-info-col {
+  position: relative;
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.id-top-heading {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: center;
+  margin-bottom: 2px;
+}
+
+.id-serial {
+  font-family: var(--font-heavy);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.id-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.id-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.id-key {
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.id-val {
+  flex: 1;
+  font-family: var(--font-hand);
+  font-size: 1.38rem;
+  font-weight: 700;
+  line-height: 0.95;
+  color: #111111;
+  border-bottom: 1.5px dotted #2f2a22;
+  padding: 0 4px 1px;
+}
+
+/* Tilted Blue/Teal Rubber Stamp */
+.id-stamp {
+  position: absolute;
+  right: 4px;
+  bottom: 34px;
+  width: 146px;
+  padding: 6px 10px;
+  border: 3px solid rgba(36, 134, 152, 0.56);
+  border-radius: 50%;
+  transform: rotate(-7deg);
+  text-align: center;
+  font-family: var(--font-heavy);
+  font-size: 0.66rem;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  color: rgba(36, 134, 152, 0.62);
+  pointer-events: none;
+  user-select: none;
+  mix-blend-mode: multiply;
+}
+
+.id-stamp span {
+  display: block;
+}
+
+.id-sig-wrap {
+  margin-top: 14px;
+  text-align: center;
+}
+
+.id-sig {
+  font-family: var(--font-hand);
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 0.85;
+  border-bottom: 1.5px dotted #2f2a22;
+  display: inline-block;
+  min-width: 170px;
+  padding: 0 12px 2px;
+}
+
+.id-sig-cap {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+  font-size: 0.68rem;
+  margin-top: 2px;
+  color: #3a3329;
+}
+
+/* 2. Authentic Windows 95 CD Player Widget */
+.win95-player {
+  position: relative;
+  width: min(100%, 495px);
+  background: #c0c0c0;
+  border-top: 2.5px solid #ffffff;
+  border-left: 2.5px solid #ffffff;
+  border-right: 2.5px solid #404040;
+  border-bottom: 2.5px solid #404040;
+  outline: 1.5px solid #000000;
+  box-shadow: 10px 12px 0 rgba(17, 17, 17, 0.28);
+  padding: 3px;
+  transform: rotate(2deg);
+  margin-left: -18px;
+  transition: transform 0.22s ease;
+}
+
+.win95-player:hover {
+  transform: rotate(0.6deg) translateY(-2px);
+}
+
+.win95-titlebar {
+  position: relative;
+  z-index: 3;
+  background: linear-gradient(90deg, #000080 0%, #1084d0 100%);
+  color: #ffffff;
+  padding: 4px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: "MS Sans Serif", Tahoma, sans-serif;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.win95-title-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.win95-win-btns {
+  display: flex;
+  gap: 3px;
+}
+
+.win95-win-btns span,
+.win95-title-btn {
+  width: 18px;
+  height: 16px;
+  background: #c0c0c0;
+  color: #000000;
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 13px;
+  text-align: center;
+  border-top: 1.5px solid #ffffff;
+  border-left: 1.5px solid #ffffff;
+  border-right: 1.5px solid #404040;
+  border-bottom: 1.5px solid #404040;
+  padding: 0;
+}
+
+.win95-title-btn {
+  width: 22px;
+  background: #1ed760;
+  cursor: pointer;
+}
+
+.win95-title-btn.btn-drawer {
+  background: #c0c0c0;
+}
+
+.win95-title-btn.btn-drawer[hidden] {
+  display: none;
+}
+
+.win95-title-btn:hover {
+  filter: brightness(1.08);
+}
+
+.win95-title-btn:active {
+  border-top: 1.5px solid #404040;
+  border-left: 1.5px solid #404040;
+  border-right: 1.5px solid #ffffff;
+  border-bottom: 1.5px solid #ffffff;
+}
+
+.win95-body {
+  position: relative;
+  z-index: 3;
+  background: #c0c0c0;
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  gap: 12px;
+  padding: 12px 10px 12px;
+  align-items: center;
+}
+
+.win95-cover {
+  width: 128px;
+  height: 128px;
+  background: #f5a9c4;
+  border-top: 2px solid #808080;
+  border-left: 2px solid #808080;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+  padding: 5px;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.win95-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  image-rendering: pixelated;
+  filter: contrast(1.12);
+}
+
+.win95-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.win95-field {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  align-items: center;
+  gap: 6px;
+}
+
+.win95-lbl {
+  font-family: "MS Sans Serif", Tahoma, sans-serif;
+  font-size: 0.76rem;
+  color: #000000;
+}
+
+.win95-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: #ffffff;
+  border-top: 2px solid #404040;
+  border-left: 2px solid #404040;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+  padding: 2px 2px 2px 6px;
+  min-width: 0;
+}
+
+.win95-select span:first-child {
+  font-family: var(--font-pixel);
+  font-size: 0.66rem;
+  color: #000000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.win95-drive {
+  font-family: var(--font-pixel);
+  font-size: 0.62rem;
+  color: #444444;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.win95-drop {
+  width: 18px;
+  height: 18px;
+  background: #c0c0c0;
+  border-top: 1.5px solid #ffffff;
+  border-left: 1.5px solid #ffffff;
+  border-right: 1.5px solid #404040;
+  border-bottom: 1.5px solid #404040;
+  font-size: 0.56rem;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.win95-slider-row {
+  padding: 5px 0 3px;
+}
+
+.win95-rail {
+  position: relative;
+  height: 5px;
+  background: #808080;
+  border-bottom: 1.5px solid #ffffff;
+  border-right: 1.5px solid #ffffff;
+  cursor: pointer;
+}
+
+.win95-thumb {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 14px;
+  height: 22px;
+  background: #c0c0c0;
+  border-top: 2px solid #ffffff;
+  border-left: 2px solid #ffffff;
+  border-right: 2px solid #404040;
+  border-bottom: 2px solid #404040;
+  transition: left 0.22s ease;
+}
+
+.win95-btn-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+
+.win95-btn {
+  height: 26px;
+  background: #c0c0c0;
+  color: #000000;
+  font-size: 0.72rem;
+  font-weight: 900;
+  border-top: 2px solid #ffffff;
+  border-left: 2px solid #ffffff;
+  border-right: 2px solid #404040;
+  border-bottom: 2px solid #404040;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.win95-btn:hover {
+  background: #d2d2d2;
+}
+
+.win95-btn:active {
+  border-top: 2px solid #404040;
+  border-left: 2px solid #404040;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+  transform: translate(1px, 1px);
+}
+
+.win95-btn.is-focused {
+  outline: 1px dotted #000000;
+  outline-offset: -5px;
+}
+
+.win95-btn.btn-rec-dot {
+  color: #cc1414;
+  font-size: 0.86rem;
+}
+
+/* Hidden Spotify IFrame Engine (keeps classic Win95 UI 100% clean, zero black gap!) */
+.win95-spotify-bar[hidden] {
+  display: none;
+}
+
+.win95-spotify-engine {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.win95-spotify-engine:not(.is-open) iframe {
+  width: 1px !important;
+  height: 1px !important;
+  border: 0 !important;
+}
+
+.win95-spotify-engine.is-open {
+  position: relative;
+  top: auto;
+  left: auto;
+  width: 100%;
+  height: 168px;
+  clip-path: none;
+  opacity: 1;
+  pointer-events: auto;
+  z-index: 3;
+  padding: 0 8px 8px;
+}
+
+.win95-spotify-engine.is-open iframe {
+  width: 100% !important;
+  height: 152px !important;
+  border: 0;
+  display: block;
+  border-radius: 0 !important;
+  border-top: 2px solid #404040;
+  border-left: 2px solid #404040;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+}
+
+.win95-spotify-bar {
+  display: flex;
+  gap: 5px;
+  padding: 0 8px 8px;
+}
+
+.win95-spotify-bar input {
+  flex: 1;
+  min-width: 0;
+  font-family: "MS Sans Serif", Tahoma, sans-serif;
+  font-size: 0.74rem;
+  padding: 4px 6px;
+  background: #ffffff;
+  color: #000000;
+  border-top: 2px solid #404040;
+  border-left: 2px solid #404040;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+  outline: none;
+}
+
+.win95-bar-btn {
+  padding: 0 10px;
+  height: 25px;
+  background: #c0c0c0;
+  color: #000000;
+  font-family: "MS Sans Serif", Tahoma, sans-serif;
+  font-size: 0.74rem;
+  font-weight: 700;
+  border-top: 2px solid #ffffff;
+  border-left: 2px solid #ffffff;
+  border-right: 2px solid #404040;
+  border-bottom: 2px solid #404040;
+  cursor: pointer;
+}
+
+.win95-bar-btn:active {
+  border-top: 2px solid #404040;
+  border-left: 2px solid #404040;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+}
+
+/* ======================================================
+   VIDEO PLAYLIST / CATEGORY STICKER PANEL
+   ====================================================== */
+.playlist-panel {
+  position: relative;
+  z-index: 32;
+  max-width: 1180px;
+  margin: 0 auto 42px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 12px;
+}
+
+.playlist-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 12px;
+}
+
+.cat-chip-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.cat-chip {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.86rem;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  padding: 7px 15px;
+  box-shadow: 3.5px 3.5px 0 var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+.cat-chip-wrap:nth-child(odd) .cat-chip { transform: rotate(-1.3deg); }
+.cat-chip-wrap:nth-child(even) .cat-chip { transform: rotate(1.2deg); }
+
+.cat-chip:hover {
+  transform: translate(-2px, -2px) rotate(0deg) !important;
+  box-shadow: 5px 5px 0 var(--ink);
+  background: var(--yellow);
+}
+
+.cat-chip.is-active {
+  background: var(--lime);
+  color: var(--ink);
+  transform: translate(-1px, -2px) rotate(-0.6deg) !important;
+  box-shadow: 5px 5px 0 var(--ink);
+}
+
+.cat-count {
+  font-family: var(--font-pixel);
+  font-size: 0.62rem;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 2px 5px;
+  line-height: 1;
+}
+
+.cat-chip.is-active .cat-count {
+  background: var(--blue);
+  color: #ffffff;
+}
+
+.cat-del-x {
+  position: absolute;
+  top: -8px;
+  right: -7px;
+  z-index: 4;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: var(--red);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.cat-del-x:hover {
+  transform: scale(1.12);
+}
+
+.cat-chip.cat-add {
+  background: var(--magenta);
+  color: var(--ink);
+  font-family: var(--font-heavy);
+  font-size: 1rem;
+  padding: 6px 13px;
+  transform: rotate(2deg);
+}
+
+.cat-chip.cat-add:hover {
+  background: var(--orange);
+  color: #ffffff;
+}
+
+.add-cat-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  padding: 4px 6px;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.add-cat-form[hidden] {
+  display: none !important;
+}
+
+.add-cat-form input {
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  font-weight: 700;
+  width: 150px;
+  padding: 5px 8px;
+  border: 2px solid var(--ink);
+  background: #ffffff;
+  color: var(--ink);
+  outline: none;
+}
+
+.cat-save-btn,
+.cat-cancel-btn {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.78rem;
+  border: 2px solid var(--ink);
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.cat-save-btn {
+  background: var(--lime);
+  color: var(--ink);
+}
+
+.cat-cancel-btn {
+  background: var(--red);
+  color: #ffffff;
+  padding: 5px 8px;
+}
+
+/* ======================================================
+   OVERLAPPING ASYMMETRIC COLLAGE CLUSTERS
+   ====================================================== */
+.cluster {
+  position: relative;
+  z-index: 20;
+  max-width: 1260px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+/* Cluster 1: 3-piece organic overlap (Lampu + Laju + Sore tucked underneath/over) */
+.piece-lampu {
+  grid-column: 1 / span 7;
+  z-index: 22;
+}
+
+.piece-laju {
+  grid-column: 8 / span 5;
+  margin-top: 28px;
+  margin-left: -26px;
+  z-index: 25;
+}
+
+.piece-sore {
+  grid-column: 2 / span 4;
+  margin-top: -110px;
+  z-index: 28;
+}
+
+/* Cluster 2: 2 massive contrasting zine spreads inside Crimson band */
+.piece-rute {
+  grid-column: 1 / span 7;
+  z-index: 24;
+}
+
+.piece-kaset {
+  grid-column: 8 / span 5;
+  margin-top: 72px;
+  margin-left: -34px;
+  z-index: 26;
+}
+
+/* Cluster 3: 3-piece graph-paper + lime tape overlap */
+.piece-malam {
+  grid-column: 1 / span 6;
+  z-index: 24;
+}
+
+.piece-pagi {
+  grid-column: 7 / span 6;
+  margin-top: -22px;
+  margin-left: -18px;
+  z-index: 22;
+}
+
+.piece-hujan {
+  grid-column: 4 / span 6;
+  margin-top: -54px;
+  z-index: 29;
+}
+
+/* Dynamic slots for user-uploaded pieces (auto-matched to video ratio) */
+.piece-user-wide {
+  grid-column: span 7;
+  z-index: 30;
+}
+
+.piece-user-square,
+.piece-user-tall {
+  grid-column: span 5;
+  z-index: 31;
+}
+
+.piece-user-portrait {
+  grid-column: span 4;
+  z-index: 32;
+}
+
+.zone.is-empty {
+  display: none;
+}
+
+.empty-board-cta {
+  grid-column: 1 / -1;
+  justify-self: center;
+  margin: 120px auto;
+  font-family: var(--font-heavy);
+  font-size: 1.05rem;
+  background: var(--lime);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  padding: 16px 26px;
+  box-shadow: 6px 6px 0 var(--ink);
+  cursor: pointer;
+  transform: rotate(-1.5deg);
+}
+
+.empty-board-cta:hover {
+  transform: rotate(0deg) translateY(-2px);
+  box-shadow: 8px 8px 0 var(--ink);
+}
+
+/* Base Gallery Piece */
+.piece {
+  position: relative;
+  cursor: pointer;
+  outline: none;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), filter 0.26s ease;
+}
+
+.piece:focus-visible {
+  outline: 3.5px solid var(--yellow);
+  outline-offset: 6px;
+}
+
+.rot-n2 { transform: rotate(-2.2deg); }
+.rot-p2 { transform: rotate(2.4deg); }
+.rot-n1 { transform: rotate(-1.1deg); }
+.rot-p1 { transform: rotate(1.3deg); }
+
+.piece:hover {
+  transform: rotate(0deg) translateY(-6px) scale(1.015);
+  z-index: 60 !important;
+}
+
+/* Media Frame Inside Piece */
+.frame-box {
+  position: relative;
+  overflow: hidden;
+  background: #141414;
+}
+
+.ar-16-9 { aspect-ratio: 16 / 9; }
+.ar-4-3  { aspect-ratio: 4 / 3; }
+.ar-4-5  { aspect-ratio: 4 / 5; }
+
+.piece-img,
+.piece-vid {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.32s ease, opacity 0.3s ease;
+}
+
+.piece:hover .piece-img {
+  transform: scale(1.03);
+}
+
+.piece-vid {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.piece:hover .piece-vid.ready,
+.piece-vid.is-poster {
+  opacity: 1;
+}
+
+.piece-vid.is-poster {
+  position: relative;
+  z-index: 1;
+}
+
+/* Duotone / High-Contrast Hover Wakeup */
+.fx-bw .piece-img {
+  filter: grayscale(100%) contrast(1.35);
+}
+.fx-bw:hover .piece-img {
+  filter: grayscale(0%) contrast(1);
+}
+
+/* ======================================================
+   8 DISTINCT MIX-MEDIA PIECE TREATMENTS
+   ====================================================== */
+
+/* 1. 35mm Black Celluloid Filmstrip */
+.style-filmstrip {
+  background: #121212;
+  padding: 28px 14px 30px;
+  box-shadow: 0 18px 34px rgba(0, 0, 0, 0.32);
+}
+
+.style-filmstrip::before,
+.style-filmstrip::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  height: 12px;
+  background-image: repeating-linear-gradient(
+    to right,
+    #d6d5d0 0 14px,
+    transparent 14px 28px
+  );
+  border-radius: 2px;
+}
+.style-filmstrip::before { top: 8px; }
+.style-filmstrip::after { bottom: 8px; }
+
+.style-filmstrip .piece-label {
+  position: absolute;
+  bottom: 5px;
+  right: 16px;
+  font-family: var(--font-pixel);
+  font-size: 0.64rem;
+  color: #ff9d2e;
+  background: #121212;
+  padding: 2px 9px;
+  z-index: 6;
+}
+
+/* 2. Cobalt Cutout Collage */
+.style-cobalt {
+  background: var(--blue);
+  padding: 18px 18px 26px 26px;
+  border: 2.5px solid var(--ink);
+  box-shadow: 9px 9px 0 var(--ink);
+}
+
+.style-cobalt .frame-box {
+  border: 3.5px solid #ffffff;
+  box-shadow: -7px 7px 0 rgba(0, 0, 0, 0.38);
+}
+
+.style-cobalt .piece-label {
+  margin-top: 12px;
+  display: inline-block;
+  font-family: var(--font-heavy);
+  font-size: 0.96rem;
+  color: #ffffff;
+}
+
+/* 3. Tactile Polaroid Print */
+.style-polaroid {
+  background: var(--paper);
+  padding: 13px 13px 48px;
+  border: 1.5px solid rgba(17, 17, 17, 0.16);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.24);
+}
+
+.style-polaroid .piece-label {
+  position: absolute;
+  bottom: 10px;
+  left: 16px;
+  font-family: var(--font-hand);
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: #181818;
+  line-height: 1;
+}
+
+/* 4. 4-Frame Contact Sheet (Inspired by Pin 2 & Pin 4!) */
+.style-contact-sheet {
+  background: #141414;
+  border: 3px solid #ffffff;
+  padding: 12px 12px 32px;
+  box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.45);
+}
+
+.contact-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  aspect-ratio: 16 / 10;
+  background: #141414;
+  overflow: hidden;
+}
+
+.contact-cell {
+  position: relative;
+  overflow: hidden;
+  border: 2px solid var(--yellow);
+}
+
+.contact-cell img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  filter: contrast(1.18) saturate(1.1);
+  transition: transform 0.35s ease;
+}
+
+.style-contact-sheet:hover .contact-cell img {
+  transform: scale(1.06);
+}
+
+.contact-burst {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  z-index: 4;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35));
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.style-contact-sheet:hover .contact-burst {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.7);
+}
+
+.style-contact-sheet .piece-label {
+  position: absolute;
+  bottom: 6px;
+  left: 14px;
+  font-family: var(--font-pixel);
+  font-size: 0.72rem;
+  color: var(--yellow);
+  letter-spacing: 0.06em;
+}
+
+/* 5. Pink Pixel-Mask over Electric Blue Duotone (Inspired by Pin 3!) */
+.style-pixel-duotone {
+  background: var(--paper);
+  padding: 12px;
+  border: 2.5px solid var(--ink);
+  box-shadow: 9px 9px 0 var(--ink);
+}
+
+.style-pixel-duotone .frame-box {
+  background: var(--blue);
+  border: 2px solid var(--ink);
+}
+
+.style-pixel-duotone .piece-img {
+  filter: grayscale(100%) contrast(1.45);
+  mix-blend-mode: luminosity;
+  opacity: 0.88;
+}
+
+.style-pixel-duotone:hover .piece-img {
+  filter: none;
+  mix-blend-mode: normal;
+  opacity: 1;
+}
+
+.pixel-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  transition: opacity 0.25s ease;
+}
+
+.style-pixel-duotone:hover .pixel-overlay {
+  opacity: 0;
+}
+
+.style-pixel-duotone .piece-label {
+  margin-top: 10px;
+  display: inline-block;
+  font-family: var(--font-heavy);
+  font-size: 0.96rem;
+  background: var(--magenta);
+  color: var(--ink);
+  padding: 2px 10px;
+  border: 2px solid var(--ink);
+}
+
+/* 6. Raw Torn-Edge Paper Collage + Offset Halftone Shadow */
+.style-raw-torn {
+  background: #ffffff;
+  padding: 12px 12px 46px;
+  clip-path: polygon(
+    0% 0%, 100% 0%, 100% 92%,
+    95% 96%, 88% 92%, 81% 98%, 73% 93%, 66% 97%,
+    58% 92%, 50% 98%, 42% 93%, 34% 97%, 26% 92%,
+    18% 97%, 10% 93%, 4% 96%, 0% 92%
+  );
+  filter: drop-shadow(8px 10px 0 rgba(17, 17, 17, 0.9));
+}
+
+.style-raw-torn .frame-box {
+  border: 2px solid var(--ink);
+}
+
+.style-raw-torn .piece-label {
+  margin-top: 9px;
+  display: inline-block;
+  font-family: var(--font-heavy);
+  font-size: 0.92rem;
+  background: var(--ink);
+  color: #ffffff;
+  padding: 2px 10px;
+}
+
+/* 7. Stacked Double-Print Collage */
+.style-double-stack {
+  background: var(--orange);
+  border: 2.5px solid var(--ink);
+  padding: 14px;
+  box-shadow: -8px 8px 0 var(--blue), -8px 8px 0 2.5px var(--ink);
+}
+
+.style-double-stack .frame-box {
+  border: 2.5px solid var(--ink);
+}
+
+.style-double-stack .piece-label {
+  margin-top: 10px;
+  display: inline-block;
+  font-family: var(--font-heavy);
+  font-size: 0.95rem;
+  color: #ffffff;
+  text-shadow: 2px 2px 0 var(--ink);
+}
+
+/* 8. Acid-Lime VHS Sleeve + Checkerboard */
+.style-vhs-lime {
+  background: var(--lime);
+  border: 2.5px solid var(--ink);
+  padding: 14px 14px 16px;
+  box-shadow: 9px 9px 0 var(--ink);
+}
+
+.style-vhs-lime .frame-box {
+  border: 2.5px solid var(--ink);
+}
+
+.style-vhs-lime .piece-label {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-heavy);
+  font-size: 0.96rem;
+}
+
+.checker-mini {
+  width: 48px;
+  height: 18px;
+  background-image: conic-gradient(var(--red) 90deg, #fff 90deg 180deg, var(--red) 180deg 270deg, #fff 270deg);
+  background-size: 12px 12px;
+  border: 2px solid var(--ink);
+}
+
+/* Masking Tape & Corner Stickers */
+.tape {
+  position: absolute;
+  width: 84px;
+  height: 24px;
+  background: rgba(246, 224, 138, 0.78);
+  border-left: 1px dashed rgba(0, 0, 0, 0.16);
+  border-right: 1px dashed rgba(0, 0, 0, 0.16);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.12);
+  z-index: 16;
+  pointer-events: none;
+}
+
+.tape-top { top: -12px; left: 50%; transform: translateX(-50%) rotate(-3deg); }
+.tape-tl  { top: -10px; left: -16px; transform: rotate(-28deg); }
+.tape-tr  { top: -10px; right: -16px; transform: rotate(25deg); }
+
+.corner-badge {
+  position: absolute;
+  z-index: 18;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.24));
+  transition: transform 0.2s ease;
+}
+
+.piece:hover .corner-badge {
+  transform: rotate(8deg) scale(1.08);
+}
+
+.badge-tl { top: -26px; left: -22px; }
+.badge-tr { top: -26px; right: -22px; }
+.badge-br { bottom: -22px; right: -18px; }
+
+/* Tactile Floating Sticker Dock (Bottom Center) */
+.sticker-dock {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 250;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: rgba(250, 248, 242, 0.94);
+  backdrop-filter: blur(8px);
+  border: 2.5px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+
+.dock-btn {
+  width: 38px;
+  height: 38px;
+  border: 2px solid var(--ink);
+  background: var(--yellow);
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.dock-btn:hover {
+  transform: translate(-1px, -3px) rotate(-4deg);
+  box-shadow: 3px 4px 0 var(--ink);
+}
+
+.dock-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 0 0 0 var(--ink);
+}
+
+.dock-pink { background: var(--magenta); font-size: 0.72rem; }
+.dock-blue { background: var(--blue); color: #ffffff; }
+.dock-lime { background: var(--lime); font-size: 1.15rem; }
+.dock-reset { background: #ffffff; font-family: var(--font-display); font-size: 1.15rem; }
+
+.dock-sep {
+  width: 2px;
+  height: 24px;
+  background: rgba(17, 17, 17, 0.25);
+  margin: 0 2px;
+}
+
+/* Upload Karya Modal */
+.upload-modal[hidden] {
+  display: none;
+}
+
+.upload-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.upload-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(17, 17, 17, 0.72);
+  backdrop-filter: blur(5px);
+}
+
+.upload-sheet {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 520px);
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  box-shadow: 10px 10px 0 var(--ink);
+  padding: 20px 22px 22px;
+}
+
+.upload-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.upload-head h2 {
+  margin: 0;
+  font-family: var(--font-heavy);
+  font-size: 1.25rem;
+}
+
+.upload-x {
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--ink);
+  background: var(--red);
+  color: #ffffff;
+  font-size: 1.2rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.upload-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.form-row:first-child {
+  grid-template-columns: 1fr 96px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.field span {
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.field input,
+.field select {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 9px 11px;
+  border: 2px solid var(--ink);
+  background: #ffffff;
+  color: var(--ink);
+  outline: none;
+}
+
+.field input:focus,
+.field select:focus {
+  box-shadow: 3px 3px 0 var(--blue);
+  border-color: var(--blue);
+}
+
+.manage-item-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.manage-cat-select {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 6px;
+  border: 1.5px solid var(--ink);
+  background: #f5f5f5;
+  color: var(--ink);
+  max-width: 118px;
+}
+
+.drop-box {
+  border: 2px dashed var(--ink);
+  background: #ffffff;
+  padding: 14px 10px;
+  text-align: center;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: background 0.14s ease, transform 0.14s ease;
+}
+
+.drop-box:hover {
+  background: var(--lime);
+  transform: translateY(-2px);
+}
+
+.drop-box.has-file {
+  border-style: solid;
+  background: #e9ff99;
+}
+
+.drop-box strong {
+  font-size: 0.82rem;
+  word-break: break-word;
+}
+
+.drop-box small {
+  font-size: 0.7rem;
+  opacity: 0.72;
+}
+
+.style-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.style-chip {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.76rem;
+  padding: 6px 11px;
+  border: 2px solid var(--ink);
+  background: #ffffff;
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--ink);
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.style-chip:hover {
+  transform: translateY(-1px);
+}
+
+.style-chip.is-active {
+  background: var(--lime);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.upload-error {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #ffffff;
+  background: var(--red);
+  border: 2px solid var(--ink);
+  padding: 7px 10px;
+}
+
+.upload-submit {
+  font-family: var(--font-heavy);
+  font-size: 0.95rem;
+  padding: 11px 16px;
+  background: var(--lime);
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.upload-submit:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.upload-submit:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.uploaded-manage {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 2px dashed rgba(17, 17, 17, 0.28);
+}
+
+.manage-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.manage-head {
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.manage-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.mini-manage-btn {
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 4px 8px;
+  border: 1.5px solid var(--ink);
+  background: #ffffff;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.mini-manage-btn:hover {
+  background: var(--lime);
+}
+
+.mini-manage-btn.btn-danger {
+  background: var(--red);
+  color: #ffffff;
+}
+
+.uploaded-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.uploaded-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #ffffff;
+  border: 2px solid var(--ink);
+  padding: 6px 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.del-work-btn {
+  border: 1.5px solid var(--ink);
+  background: var(--red);
+  color: #ffffff;
+  font-weight: 800;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+/* Dark Cinema Lightbox */
+.lightbox[hidden] {
+  display: none;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.lb-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 10, 10, 0.95);
+  backdrop-filter: blur(8px);
+}
+
+.lb-stage {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 980px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.lb-screen {
+  background: #000;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  max-height: 76vh;
+  width: 100%;
+}
+
+.lb-screen.is-video {
+  aspect-ratio: auto;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lb-screen.is-video video,
+.lb-screen.is-video img {
+  width: auto;
+  height: auto;
+  max-width: min(92vw, 980px);
+  max-height: 76vh;
+  display: block;
+}
+
+.lb-screen.is-instagram {
+  width: min(100%, 420px);
+  aspect-ratio: auto;
+  height: min(76vh, 660px);
+  margin: 0 auto;
+  background: #ffffff;
+}
+
+.lb-ext-link {
+  font-family: var(--font-pixel);
+  font-size: 0.66rem;
+  color: var(--ink);
+  background: var(--magenta);
+  border: 2px solid #ffffff;
+  padding: 5px 10px;
+  text-decoration: none;
+  margin-left: 6px;
+}
+
+.lb-ext-link:hover {
+  background: var(--lime);
+}
+
+.lb-screen video,
+.lb-screen iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  object-fit: contain;
+  background: #000;
+  display: block;
+}
+
+.lb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: #ffffff;
+}
+
+.lb-info {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.lb-info h2 {
+  margin: 0;
+  font-family: var(--font-heavy);
+  font-size: 1.2rem;
+}
+
+.lb-info span {
+  font-family: var(--font-pixel);
+  font-size: 0.72rem;
+  color: var(--lime);
+}
+
+.lb-arrows {
+  display: flex;
+  gap: 8px;
+}
+
+.lb-btn {
+  width: 42px;
+  height: 42px;
+  border: 2px solid rgba(255, 255, 255, 0.32);
+  background: #181818;
+  color: #ffffff;
+  font-size: 1.15rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.lb-btn:hover {
+  background: var(--lime);
+  color: var(--ink);
+  border-color: var(--lime);
+}
+
+.lb-close {
+  align-self: flex-end;
+}
+
+/* Responsive */
+@media (max-width: 920px) {
+  .zone {
+    padding: 88px 18px 96px;
+  }
+
+  .zone-crimson,
+  .zone-graph {
+    margin-top: -28px;
+    padding-top: 96px;
+    padding-bottom: 102px;
+  }
+
+  .cluster {
+    gap: 38px 16px;
+  }
+
+  .piece-lampu,
+  .piece-laju,
+  .piece-sore,
+  .piece-rute,
+  .piece-kaset,
+  .piece-malam,
+  .piece-pagi,
+  .piece-hujan,
+  .piece-user-wide,
+  .piece-user-square,
+  .piece-user-tall,
+  .piece-user-portrait {
+    grid-column: 1 / span 12;
+    margin: 0;
+  }
+
+  .bg-ticket,
+  .doodle-arrow {
+    display: none;
+  }
+
+  .profile-desk {
+    margin-bottom: 46px;
+  }
+
+  .win95-player {
+    margin-left: 0;
+  }
+
+  .id-card {
+    padding: 28px 26px 26px;
+  }
+
+  .id-inner {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .id-photo-wrap {
+    max-width: 170px;
+  }
+
+  .win95-body {
+    grid-template-columns: 96px 1fr;
+    gap: 10px;
+  }
+
+  .win95-cover {
+    width: 96px;
+    height: 96px;
+  }
+
+  .diecut {
+    transform: scale(0.75) rotate(var(--r, 0deg));
+  }
+}
+
+@media (max-width: 520px) {
+  .corner-nav {
+    padding: 12px 14px;
+  }
+  .mark-tape {
+    display: none;
+  }
+  .mini-tag {
+    padding: 6px 10px;
+    font-size: 0.76rem;
+  }
+  .sticker-dock {
+    bottom: 14px;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .dock-btn {
+    width: 34px;
+    height: 34px;
+  }
+}

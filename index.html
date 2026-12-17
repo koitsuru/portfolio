@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bima — Film &amp; Video</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Caveat:wght@700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Silkscreen&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Subtle photocopy grain -->
+  <div class="paper-grain" aria-hidden="true"></div>
+
+  <!-- Floating Corner Identity & Contact (No categories, no heavy bar) -->
+  <header class="corner-nav">
+    <a href="#" class="artist-mark" aria-label="Bima">
+      <span class="mark-pill">BIMA</span>
+      <span class="mark-tape">film/vid</span>
+    </a>
+
+    <nav class="contact-stickers" aria-label="Kontak">
+      <button id="open-upload-btn" type="button" class="mini-tag tag-orange owner-only">+ Upload</button>
+      <button id="exit-owner-btn" type="button" class="mini-tag tag-ink owner-only" title="Kunci mode pemilik">Lock</button>
+      <a href="https://instagram.com" target="_blank" rel="noreferrer" class="mini-tag tag-yellow">Instagram</a>
+      <a href="mailto:bima@example.com" class="mini-tag tag-blue">Email</a>
+    </nav>
+  </header>
+
+  <main class="zine-canvas" id="zine-canvas">
+    <!-- Dynamic Stamped & Draggable Loose Stickers Layer -->
+    <div class="sticker-stage" id="sticker-stage" aria-hidden="true"></div>
+
+    <!-- ======================================================
+         ZONE 1: CONCRETE BOARD + GRAPHIC TYPE + OVERLAP CLUSTER
+         ====================================================== -->
+    <section class="zone zone-concrete" aria-label="Galeri Bagian 1">
+      <!-- Oversized background collage graphics (purely visual) -->
+      <div class="bg-giant-type" aria-hidden="true">24FPS</div>
+
+      <!-- Hand-drawn blue spray loop (inspired by Pin 3 Endless No Limit) -->
+      <svg class="bg-doodle doodle-halo" viewBox="0 0 340 160" aria-hidden="true">
+        <path
+          d="M28 96 C20 38, 128 14, 212 34 C308 56, 326 116, 250 136 C166 158, 42 134, 62 72 C82 14, 240 24, 304 82"
+          fill="none"
+          stroke="#0038FF"
+          stroke-width="11"
+          stroke-linecap="round"
+          opacity="0.88"
+        />
+      </svg>
+
+      <!-- Ticket stub collage graphic (inspired by Pin 1 right) -->
+      <div class="bg-ticket" aria-hidden="true">
+        <div class="ticket-top">ADMIT ONE</div>
+        <div class="ticket-code">35MM // 026</div>
+        <div class="ticket-bars"></div>
+      </div>
+
+      <!-- TOP PROFILE DESK: Vintage License ID Card + Win95 CD Player -->
+      <section class="profile-desk" aria-label="Profil Filmmaker">
+        <!-- 1. Vintage Director License Card (Call Me If You Get Lost style) -->
+        <div class="id-card" id="id-card">
+          <div class="id-stars-top" aria-hidden="true">★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★</div>
+          <div class="id-stars-bottom" aria-hidden="true">★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★</div>
+          <div class="id-stars-left" aria-hidden="true"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+          <div class="id-stars-right" aria-hidden="true"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+
+          <button id="edit-profile-btn" class="id-edit-btn owner-only" type="button" title="Edit profil" aria-label="Edit profil">✎</button>
+
+          <div class="id-inner">
+            <div class="id-photo-col">
+              <label class="id-photo-wrap" for="profile-photo-input" title="Klik untuk ganti foto profil">
+                <input id="profile-photo-input" type="file" accept="image/*" hidden />
+                <img
+                  id="profile-photo"
+                  src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=500&q=80"
+                  alt="Foto profil filmmaker"
+                />
+              </label>
+              <span class="id-photo-cap">Photograph of Authorized Director</span>
+            </div>
+
+            <div class="id-info-col">
+              <div class="id-top-heading">PERMANENT LICENSE OF FILM</div>
+              <div class="id-serial" id="prof-serial">NO. DIR2402026</div>
+
+              <div class="id-fields">
+                <div class="id-row">
+                  <span class="id-key">Issued to</span>
+                  <span class="id-val" id="prof-name">Bima Pratama</span>
+                </div>
+                <div class="id-row">
+                  <span class="id-key">Role</span>
+                  <span class="id-val" id="prof-role">Filmmaker / DOP</span>
+                </div>
+                <div class="id-row">
+                  <span class="id-key">Based in</span>
+                  <span class="id-val" id="prof-city">Jakarta, ID</span>
+                </div>
+                <div class="id-row">
+                  <span class="id-key">Format</span>
+                  <span class="id-val" id="prof-format">24 FPS / Digital</span>
+                </div>
+              </div>
+
+              <div class="id-stamp" aria-hidden="true">
+                <span>CALL ME FOR</span>
+                <span>A SHOOT</span>
+              </div>
+
+              <div class="id-sig-wrap">
+                <div class="id-sig" id="prof-sig">Bima :)</div>
+                <div class="id-sig-cap">Signature of Authorized Director</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Retro Windows 95 "my favorite music" Widget (Powered by Spotify IFrame API) -->
+        <div class="win95-player" id="win95-player" aria-label="my favorite music">
+          <div class="win95-titlebar">
+            <div class="win95-title-left">
+              <svg class="win95-cd-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <circle cx="8" cy="8" r="7" fill="#d9e8ff" stroke="#111" stroke-width="1"/>
+                <path d="M8 1 A7 7 0 0 1 15 8 L8 8 Z" fill="#90ff78"/>
+                <path d="M8 15 A7 7 0 0 1 1 8 L8 8 Z" fill="#ff9bf0"/>
+                <circle cx="8" cy="8" r="2.2" fill="#fff" stroke="#111" stroke-width="1"/>
+              </svg>
+              <span>my favorite music</span>
+            </div>
+            <div class="win95-win-btns">
+              <button id="toggle-spotify-drawer" class="win95-title-btn btn-drawer" type="button" title="Buka daftar lagu Spotify" aria-label="Daftar lagu Spotify" hidden>≡</button>
+              <button id="toggle-spotify-input" class="win95-title-btn owner-only" type="button" title="Masukin link Spotify" aria-label="Masukin link Spotify">♫</button>
+              <span aria-hidden="true">_</span>
+              <span aria-hidden="true">□</span>
+              <span aria-hidden="true">×</span>
+            </div>
+          </div>
+
+          <!-- Always-On Authentic Win95 Retro CD Player UI -->
+          <div class="win95-body" id="win95-classic-body">
+            <div class="win95-cover" id="cd-cover-wrap" title="Putar / jeda musik">
+              <img
+                id="cd-cover"
+                src="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=400&q=80"
+                alt="Sampul musik favorit"
+              />
+            </div>
+
+            <div class="win95-controls">
+              <div class="win95-field">
+                <span class="win95-lbl">Artist:</span>
+                <div class="win95-select">
+                  <span id="cd-artist">BIMA PRATAMA</span>
+                  <span class="win95-drive">&lt;D:&gt;</span>
+                  <span class="win95-drop">▼</span>
+                </div>
+              </div>
+
+              <div class="win95-field">
+                <span class="win95-lbl">Track:</span>
+                <div class="win95-select" id="cd-track-box" role="button" tabindex="0">
+                  <span id="cd-track">NO PLAYLIST</span>
+                  <span class="win95-drive">&lt;D:&gt;</span>
+                  <span class="win95-drop">▼</span>
+                </div>
+              </div>
+
+              <div class="win95-slider-row">
+                <div class="win95-rail" id="cd-rail">
+                  <div class="win95-thumb" id="cd-thumb" style="left: 14%;"></div>
+                </div>
+              </div>
+
+              <div class="win95-btn-row">
+                <button id="cd-prev" class="win95-btn" type="button" title="Mundur 10 detik" aria-label="Mundur">◀◀</button>
+                <button id="cd-next" class="win95-btn" type="button" title="Maju 10 detik" aria-label="Maju">▶▶</button>
+                <button id="cd-play" class="win95-btn" type="button" title="Putar / Jeda Spotify" aria-label="Putar">▶</button>
+                <button id="cd-stop" class="win95-btn is-focused" type="button" title="Stop" aria-label="Stop">■</button>
+                <button id="cd-rec" class="win95-btn btn-rec-dot" type="button" title="Buka di Spotify" aria-label="Buka di Spotify">●</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hidden / Optional Compact Spotify Engine (No ugly black gap!) -->
+          <div class="win95-spotify-engine" id="win95-spotify-engine">
+            <div id="spotify-embed-mount"></div>
+          </div>
+
+          <!-- Owner-Only Inline Win95 Spotify URL Input Bar -->
+          <form id="spotify-form" class="win95-spotify-bar" hidden>
+            <input
+              id="spotify-url-input"
+              type="url"
+              placeholder="Paste link playlist / track / album Spotify..."
+              aria-label="Link playlist Spotify"
+              required
+            />
+            <button type="submit" class="win95-bar-btn">OK</button>
+            <button type="button" id="spotify-clear-btn" class="win95-bar-btn" title="Hapus Spotify" hidden>✕</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- VIDEO PLAYLIST / CATEGORY PANEL (Mix-Media Sticker Tabs) -->
+      <nav class="playlist-panel" id="playlist-panel" aria-label="Playlist video">
+        <div class="playlist-chips" id="playlist-chips"></div>
+        <button id="add-cat-toggle" class="cat-chip cat-add owner-only" type="button" title="Tambah kategori baru" aria-label="Tambah kategori baru">+</button>
+        <form id="add-cat-form" class="add-cat-form owner-only" hidden>
+          <input id="new-cat-input" type="text" placeholder="Nama kategori..." maxlength="24" required />
+          <button type="submit" class="cat-save-btn">Tambah</button>
+          <button type="button" id="cancel-cat-btn" class="cat-cancel-btn" aria-label="Batal">×</button>
+        </form>
+      </nav>
+
+      <div class="cluster cluster-one" id="cluster-1"></div>
+    </section>
+
+    <!-- ======================================================
+         ZONE 2: TORN-PAPER CRIMSON RISO ZINE BAND
+         ====================================================== -->
+    <section class="zone zone-crimson" aria-label="Galeri Bagian 2">
+      <!-- Halftone dot corner wash -->
+      <div class="riso-halftone" aria-hidden="true"></div>
+      <!-- Giant stencil word behind collage -->
+      <div class="bg-giant-type type-red-outline" aria-hidden="true">CUT!!</div>
+
+      <!-- Hand-drawn black sharpie arrow -->
+      <svg class="bg-doodle doodle-arrow" viewBox="0 0 180 120" aria-hidden="true">
+        <path
+          d="M14 98 C56 32, 114 26, 158 58 M134 32 L162 60 L124 72"
+          fill="none"
+          stroke="#111111"
+          stroke-width="6.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+
+      <div class="cluster cluster-two" id="cluster-2"></div>
+    </section>
+
+    <!-- ======================================================
+         ZONE 3: GRAPH-PAPER + ACID LIME TAPE CLUSTER
+         ====================================================== -->
+    <section class="zone zone-graph" aria-label="Galeri Bagian 3">
+      <!-- Bright acid-lime diagonal tape stripe across background -->
+      <div class="bg-lime-slash" aria-hidden="true"></div>
+      <!-- Dashed scissor cut line -->
+      <div class="scissor-line" aria-hidden="true">✂ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -</div>
+
+      <div class="cluster cluster-three" id="cluster-3"></div>
+    </section>
+  </main>
+
+  <!-- Tactile Bottom Floating Sticker Dock (Click to stamp stickers onto wall, or Reset) -->
+  <div class="sticker-dock" aria-label="Alat stiker">
+    <button class="dock-btn" data-spawn="star" type="button" title="Tempel stiker bintang" aria-label="Tempel stiker bintang">★</button>
+    <button class="dock-btn dock-pink" data-spawn="fps" type="button" title="Tempel stiker 24 FPS" aria-label="Tempel stiker 24 FPS">24</button>
+    <button class="dock-btn dock-blue" data-spawn="tri" type="button" title="Tempel stiker segitiga" aria-label="Tempel stiker segitiga">▲</button>
+    <button class="dock-btn dock-lime" data-spawn="smiley" type="button" title="Tempel stiker globe" aria-label="Tempel stiker globe">☺</button>
+    <span class="dock-sep" aria-hidden="true"></span>
+    <button id="reset-stickers" class="dock-btn dock-reset" type="button" title="Reset stiker" aria-label="Reset stiker">↺</button>
+  </div>
+
+  <!-- Owner PIN Modal -->
+  <div id="owner-modal" class="upload-modal" role="dialog" aria-modal="true" aria-labelledby="owner-heading" hidden>
+    <div class="upload-scrim" id="owner-scrim"></div>
+    <div class="upload-sheet owner-sheet">
+      <div class="upload-head">
+        <h2 id="owner-heading">Mode Pemilik</h2>
+        <button id="owner-close" class="upload-x" type="button" aria-label="Tutup">×</button>
+      </div>
+      <form id="owner-form" class="upload-form">
+        <label class="field">
+          <span>Masukkan PIN</span>
+          <input id="owner-pin-input" type="password" inputmode="numeric" placeholder="••••" required autocomplete="off" />
+        </label>
+        <p id="owner-error" class="upload-error" hidden>PIN salah.</p>
+        <button type="submit" class="upload-submit">Buka Akses</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Profile Modal -->
+  <div id="profile-modal" class="upload-modal" role="dialog" aria-modal="true" aria-labelledby="profile-heading" hidden>
+    <div class="upload-scrim" id="profile-scrim"></div>
+    <div class="upload-sheet">
+      <div class="upload-head">
+        <h2 id="profile-heading">Edit Profil</h2>
+        <button id="profile-close" class="upload-x" type="button" aria-label="Tutup">×</button>
+      </div>
+      <form id="profile-form" class="upload-form">
+        <label class="field">
+          <span>Nama</span>
+          <input id="pf-name" type="text" maxlength="28" required />
+        </label>
+        <div class="form-row">
+          <label class="field">
+            <span>Role</span>
+            <input id="pf-role" type="text" maxlength="28" />
+          </label>
+          <label class="field">
+            <span>Kota</span>
+            <input id="pf-city" type="text" maxlength="24" />
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="field">
+            <span>Format / Kamera</span>
+            <input id="pf-format" type="text" maxlength="24" />
+          </label>
+          <label class="field">
+            <span>Tanda tangan</span>
+            <input id="pf-sig" type="text" maxlength="20" />
+          </label>
+        </div>
+        <button type="submit" class="upload-submit">Simpan Profil</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Upload Karya Modal (Mix-Media Style) -->
+  <div id="upload-modal" class="upload-modal" role="dialog" aria-modal="true" aria-labelledby="upload-heading" hidden>
+    <div class="upload-scrim" id="upload-scrim"></div>
+    <div class="upload-sheet">
+      <div class="upload-head">
+        <h2 id="upload-heading">Upload Karya</h2>
+        <button id="upload-close" class="upload-x" type="button" aria-label="Tutup">×</button>
+      </div>
+
+      <form id="upload-form" class="upload-form">
+        <div class="form-row">
+          <label class="field field-grow">
+            <span>Judul</span>
+            <input id="up-title" type="text" placeholder="cth: Senja" required maxlength="36" />
+          </label>
+          <label class="field field-year">
+            <span>Tahun</span>
+            <input id="up-year" type="text" value="2026" maxlength="4" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Kategori / Playlist</span>
+          <select id="up-category"></select>
+        </label>
+
+        <div class="form-row">
+          <label class="drop-box" for="up-video-file">
+            <input id="up-video-file" type="file" accept="video/*" hidden />
+            <strong id="up-video-label">Pilih file video</strong>
+            <small>MP4 / MOV / WEBM</small>
+          </label>
+          <label class="drop-box" for="up-thumb-file">
+            <input id="up-thumb-file" type="file" accept="image/*" hidden />
+            <strong id="up-thumb-label">Thumbnail (opsional)</strong>
+            <small>JPG / PNG · auto dari video</small>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Atau link Instagram / YouTube / Vimeo / MP4</span>
+          <input id="up-video-url" type="url" placeholder="https://instagram.com/reel/... atau https://youtu.be/..." />
+        </label>
+
+        <div class="field">
+          <span>Gaya bingkai</span>
+          <div class="style-picker" id="style-picker" role="radiogroup" aria-label="Gaya bingkai">
+            <button type="button" class="style-chip is-active" data-style="filmstrip">35mm</button>
+            <button type="button" class="style-chip" data-style="cobalt">Cobalt</button>
+            <button type="button" class="style-chip" data-style="polaroid">Polaroid</button>
+            <button type="button" class="style-chip" data-style="pixel">Pixel</button>
+            <button type="button" class="style-chip" data-style="torn">Torn</button>
+            <button type="button" class="style-chip" data-style="vhs">VHS Lime</button>
+          </div>
+        </div>
+
+        <p id="upload-error" class="upload-error" hidden></p>
+
+        <button id="upload-submit" type="submit" class="upload-submit">Tempel ke Galeri</button>
+      </form>
+
+      <div id="uploaded-manage" class="uploaded-manage">
+        <div class="manage-head-row">
+          <span class="manage-head">Kelola Galeri</span>
+          <div class="manage-actions">
+            <button id="restore-defaults-btn" type="button" class="mini-manage-btn" hidden>Pulihkan contoh</button>
+            <button id="clear-all-btn" type="button" class="mini-manage-btn btn-danger">Hapus semua</button>
+          </div>
+        </div>
+        <ul id="uploaded-list" class="uploaded-list"></ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dark Cinema Lightbox -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-labelledby="lb-title" hidden>
+    <div class="lb-scrim" id="lb-scrim"></div>
+    <div class="lb-stage">
+      <button id="lb-close" class="lb-btn lb-close" type="button" aria-label="Tutup">×</button>
+
+      <div class="lb-screen"></div>
+
+      <div class="lb-bar">
+        <div class="lb-info">
+          <h2 id="lb-title"></h2>
+          <span id="lb-year"></span>
+        </div>
+        <div class="lb-arrows">
+          <button id="lb-prev" class="lb-btn" type="button" aria-label="Sebelumnya">←</button>
+          <button id="lb-next" class="lb-btn" type="button" aria-label="Berikutnya">→</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
