@@ -1962,6 +1962,8 @@ const DEFAULT_PROFILE = {
   city: "Jakarta, ID",
   format: "24 FPS / Digital",
   sig: "Bima :)",
+  instagram: "https://instagram.com",
+  email: "bima@example.com",
   photo: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=500&q=80"
 };
 
@@ -1993,6 +1995,15 @@ const cdTrack = document.getElementById("cd-track");
 const cdCover = document.getElementById("cd-cover");
 const cdThumb = document.getElementById("cd-thumb");
 const markPill = document.querySelector(".mark-pill");
+const navInstagram = document.getElementById("nav-instagram");
+const navEmail = document.getElementById("nav-email");
+
+function normalizeInstagramUrl(val) {
+  const s = String(val || "").trim();
+  if (!s) return "";
+  if (/^https?:\/\//i.test(s)) return s;
+  return `https://instagram.com/${s.replace(/^@/, "")}`;
+}
 
 const SPOTIFY_KEY = "bima_spotify_v1";
 const spotifyMount = document.getElementById("spotify-embed-mount");
@@ -2228,6 +2239,16 @@ function renderProfile() {
     cdArtist.textContent = profile.name.toUpperCase();
   }
   if (markPill) markPill.textContent = profile.name.split(/\s+/)[0].toUpperCase();
+  if (navInstagram) {
+    const igHref = normalizeInstagramUrl(profile.instagram);
+    navInstagram.hidden = !igHref;
+    if (igHref) navInstagram.href = igHref;
+  }
+  if (navEmail) {
+    const mail = String(profile.email || "").trim().replace(/^mailto:/i, "");
+    navEmail.hidden = !mail;
+    if (mail) navEmail.href = `mailto:${mail}`;
+  }
 }
 
 async function syncMusicPlayer() {
@@ -2463,6 +2484,8 @@ const pfRole = document.getElementById("pf-role");
 const pfCity = document.getElementById("pf-city");
 const pfFormat = document.getElementById("pf-format");
 const pfSig = document.getElementById("pf-sig");
+const pfInstagram = document.getElementById("pf-instagram");
+const pfEmail = document.getElementById("pf-email");
 
 function openProfileModal() {
   if (!isOwner) return;
@@ -2471,6 +2494,8 @@ function openProfileModal() {
   pfCity.value = profile.city;
   pfFormat.value = profile.format;
   pfSig.value = profile.sig;
+  pfInstagram.value = profile.instagram || "";
+  pfEmail.value = profile.email || "";
   profileModal.hidden = false;
   document.body.style.overflow = "hidden";
   pfName.focus();
@@ -2485,15 +2510,17 @@ document.getElementById("edit-profile-btn")?.addEventListener("click", openProfi
 document.getElementById("profile-close")?.addEventListener("click", closeProfileModal);
 document.getElementById("profile-scrim")?.addEventListener("click", closeProfileModal);
 
-document.getElementById("profile-form")?.addEventListener("submit", (e) => {
+document.getElementById("profile-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   profile.name = pfName.value.trim() || DEFAULT_PROFILE.name;
   profile.role = pfRole.value.trim() || DEFAULT_PROFILE.role;
   profile.city = pfCity.value.trim() || DEFAULT_PROFILE.city;
   profile.format = pfFormat.value.trim() || DEFAULT_PROFILE.format;
   profile.sig = pfSig.value.trim() || profile.name.split(/\s+/)[0];
+  profile.instagram = pfInstagram.value.trim();
+  profile.email = pfEmail.value.trim().replace(/^mailto:/i, "");
   saveProfile(profile);
-  syncDataJsonToDisk();
+  await syncDataJsonToDisk();
   renderProfile();
   closeProfileModal();
 });

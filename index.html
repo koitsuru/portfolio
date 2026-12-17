@@ -35,8 +35,8 @@
     <nav class="contact-stickers" aria-label="Kontak">
       <button id="open-upload-btn" type="button" class="mini-tag tag-orange owner-only">+ Upload</button>
       <button id="exit-owner-btn" type="button" class="mini-tag tag-ink owner-only" title="Kunci mode pemilik">Lock</button>
-      <a href="https://instagram.com" target="_blank" rel="noreferrer" class="mini-tag tag-yellow">Instagram</a>
-      <a href="mailto:bima@example.com" class="mini-tag tag-blue">Email</a>
+      <a id="nav-instagram" href="https://instagram.com" target="_blank" rel="noreferrer" class="mini-tag tag-yellow">Instagram</a>
+      <a id="nav-email" href="mailto:bima@example.com" class="mini-tag tag-blue">Email</a>
     </nav>
   </header>
 
@@ -326,6 +326,16 @@
           <label class="field">
             <span>Tanda tangan</span>
             <input id="pf-sig" type="text" maxlength="20" />
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="field">
+            <span>Instagram (@ / link)</span>
+            <input id="pf-instagram" type="text" placeholder="@username atau https://..." maxlength="120" />
+          </label>
+          <label class="field">
+            <span>Email</span>
+            <input id="pf-email" type="email" placeholder="nama@email.com" maxlength="100" />
           </label>
         </div>
         <button type="submit" class="upload-submit">Simpan Profil</button>
