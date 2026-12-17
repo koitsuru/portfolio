@@ -1,6 +1,6 @@
 {
   "profile": {
-    "name": "Bima Pratama",
+    "name": "tes",
     "role": "Filmmaker / DOP",
     "city": "Jakarta, ID",
     "format": "24 FPS / Digital",
@@ -8,13 +8,17 @@
     "photo": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=500&q=80"
   },
   "spotifyUrl": "",
-  "categories": [
-    "Music Video",
-    "Commercial",
-    "Short Film",
-    "Reels"
+  "categories": [],
+  "hiddenDefaultIds": [
+    "def_lampu",
+    "def_laju",
+    "def_sore",
+    "def_rute",
+    "def_kaset",
+    "def_malam",
+    "def_pagi",
+    "def_hujan"
   ],
-  "hiddenDefaultIds": [],
   "defaultCatMap": {},
   "works": []
 }
