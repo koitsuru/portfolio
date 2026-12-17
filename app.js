@@ -191,6 +191,8 @@ const FRAME_PRESETS = {
 const HIDDEN_KEY = "bima_hidden_defaults_v1";
 const CATEGORIES_KEY = "bima_categories_v1";
 const DEFAULT_CAT_MAP_KEY = "bima_default_cat_map_v1";
+const LAYOUT_MAP_KEY = "bima_layout_map_v1";
+const SPOTIFY_TRACKS_KEY = "bima_spotify_tracks_v1";
 
 let allWorks = [];
 let visibleWorks = [];
@@ -198,8 +200,41 @@ let userRecords = [];
 let publishedWorks = [];
 let localEditorActive = false;
 let categories = loadCategories();
+let layoutMap = loadLayoutMap();
+let spotifyTracks = loadSavedSpotifyTracks();
 let activeCategory = "All";
 const activeObjectUrls = [];
+
+function loadLayoutMap() {
+  try {
+    const raw = localStorage.getItem(LAYOUT_MAP_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLayoutMap(map) {
+  try {
+    localStorage.setItem(LAYOUT_MAP_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+function loadSavedSpotifyTracks() {
+  try {
+    const raw = localStorage.getItem(SPOTIFY_TRACKS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSpotifyTracks(list) {
+  try {
+    localStorage.setItem(SPOTIFY_TRACKS_KEY, JSON.stringify(list));
+  } catch {}
+}
 
 // Local editor helpers (active only when running edit-web.bat)
 async function detectLocalEditor() {
@@ -241,9 +276,11 @@ async function syncDataJsonToDisk() {
   const payload = {
     profile,
     spotifyUrl: savedSpotifyUrl,
+    spotifyTracks,
     categories,
     hiddenDefaultIds: [...getHiddenDefaults()],
     defaultCatMap: getDefaultCatMap(),
+    layoutMap,
     works: publishedWorks
   };
   try {
@@ -266,14 +303,23 @@ async function loadPublishedDataJson() {
     if (typeof data.spotifyUrl === "string") {
       savedSpotifyUrl = data.spotifyUrl;
     }
-    if (Array.isArray(data.categories) && data.categories.length) {
+    if (Array.isArray(data.spotifyTracks)) {
+      spotifyTracks = data.spotifyTracks;
+      saveSpotifyTracks(spotifyTracks);
+    }
+    if (Array.isArray(data.categories)) {
       categories = data.categories;
+      saveCategories(categories);
     }
     if (Array.isArray(data.hiddenDefaultIds)) {
       saveHiddenDefaults(new Set(data.hiddenDefaultIds));
     }
     if (data.defaultCatMap && typeof data.defaultCatMap === "object") {
       saveDefaultCatMap(data.defaultCatMap);
+    }
+    if (data.layoutMap && typeof data.layoutMap === "object") {
+      layoutMap = data.layoutMap;
+      saveLayoutMap(layoutMap);
     }
     if (Array.isArray(data.works)) {
       publishedWorks = data.works;
@@ -284,8 +330,9 @@ async function loadPublishedDataJson() {
 function loadCategories() {
   try {
     const raw = localStorage.getItem(CATEGORIES_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
-    return Array.isArray(parsed) && parsed.length ? parsed : [...DEFAULT_CATEGORIES];
+    if (raw === null) return [...DEFAULT_CATEGORIES];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [...DEFAULT_CATEGORIES];
   } catch {
     return [...DEFAULT_CATEGORIES];
   }
@@ -823,10 +870,13 @@ function renderClusters() {
       <article
         class="piece ${slotClass} ${item.style} ${item.fx || ""}"
         data-idx="${i}"
+        data-work-id="${esc(item.id)}"
         role="button"
         tabindex="0"
         aria-label="Putar ${safeTitle}"
       >
+        <button type="button" class="piece-move-handle owner-only" title="Geser posisi video" aria-label="Geser posisi ${safeTitle}">✥</button>
+        <button type="button" class="piece-resize-handle owner-only" title="Ubah ukuran video" aria-label="Ubah ukuran ${safeTitle}">⤢</button>
         ${tapesHtml}
         ${badgeHtml}
         ${buildMediaHtml(item)}
@@ -842,6 +892,8 @@ function renderClusters() {
     const target = document.getElementById(id);
     if (!target) return;
     const zone = target.closest(".zone");
+    target.classList.remove("is-freeform");
+    target.style.minHeight = "";
 
     if (id === "cluster-1" && visibleWorks.length === 0) {
       zone?.classList.remove("is-empty");
@@ -854,17 +906,97 @@ function renderClusters() {
 
     target.innerHTML = list.join("");
     zone?.classList.toggle("is-empty", list.length === 0);
+
+    // Apply saved custom freeform positions & sizes (desktop) when not filtered
+    if (!isFiltered && list.length > 0) {
+      const cards = [...target.querySelectorAll(".piece")];
+      const hasAnyCustom = cards.some((c) => Boolean(layoutMap[c.dataset.workId]));
+      if (hasAnyCustom) {
+        applyFreeformCluster(target);
+      }
+    }
   });
 
   bindPieces();
 }
 
+let pieceTopZ = 40;
+
+function updateFreeformClusterHeight(clusterEl) {
+  if (!clusterEl || !clusterEl.classList.contains("is-freeform")) return;
+  let maxBottom = 460;
+  clusterEl.querySelectorAll(".piece.is-free").forEach((card) => {
+    const bottom = card.offsetTop + card.offsetHeight;
+    if (bottom > maxBottom) maxBottom = bottom;
+  });
+  clusterEl.style.minHeight = `${Math.ceil(maxBottom + 64)}px`;
+}
+
+function snapshotClusterToFreeform(clusterEl) {
+  if (!clusterEl) return;
+  const clusterRect = clusterEl.getBoundingClientRect();
+  const cw = clusterRect.width || 1000;
+  const cards = [...clusterEl.querySelectorAll(".piece")];
+
+  // Snapshot any card not yet in layoutMap BEFORE switching to absolute
+  const measured = cards.map((card, i) => {
+    const id = card.dataset.workId;
+    if (layoutMap[id]) return { card, id, pos: layoutMap[id] };
+    const r = card.getBoundingClientRect();
+    const pos = {
+      xPct: Number((((r.left - clusterRect.left) / cw) * 100).toFixed(2)),
+      yPx: Math.max(0, Math.round(r.top - clusterRect.top)),
+      wPct: Number(Math.max(18, Math.min(92, (r.width / cw) * 100)).toFixed(2)),
+      z: 24 + i
+    };
+    layoutMap[id] = pos;
+    return { card, id, pos };
+  });
+
+  clusterEl.classList.add("is-freeform");
+  measured.forEach(({ card, pos }) => {
+    card.classList.add("is-free");
+    card.style.left = `${pos.xPct}%`;
+    card.style.top = `${pos.yPx}px`;
+    card.style.width = `${pos.wPct}%`;
+    card.style.zIndex = String(pos.z || 25);
+  });
+  updateFreeformClusterHeight(clusterEl);
+}
+
+function applyFreeformCluster(clusterEl) {
+  if (!clusterEl) return;
+  const cards = [...clusterEl.querySelectorAll(".piece")];
+  // First let browser compute layout for any new card without saved coordinates
+  const needsSnapshot = cards.some((c) => !layoutMap[c.dataset.workId]);
+  if (needsSnapshot) {
+    requestAnimationFrame(() => snapshotClusterToFreeform(clusterEl));
+    return;
+  }
+  clusterEl.classList.add("is-freeform");
+  cards.forEach((card) => {
+    const pos = layoutMap[card.dataset.workId];
+    if (!pos) return;
+    card.classList.add("is-free");
+    card.style.left = `${pos.xPct}%`;
+    card.style.top = `${pos.yPx}px`;
+    card.style.width = `${pos.wPct}%`;
+    card.style.zIndex = String(pos.z || 25);
+    if ((pos.z || 25) > pieceTopZ) pieceTopZ = pos.z;
+  });
+  requestAnimationFrame(() => updateFreeformClusterHeight(clusterEl));
+}
+
 function bindPieces() {
   document.querySelectorAll(".piece").forEach((el) => {
     const idx = Number(el.dataset.idx);
+    const workId = el.dataset.workId;
     const vid = el.querySelector(".piece-vid");
     const frameBox = el.querySelector(".frame-box");
+    const moveHandle = el.querySelector(".piece-move-handle");
+    const resizeHandle = el.querySelector(".piece-resize-handle");
     const work = visibleWorks[idx];
+    let suppressClick = false;
 
     // Auto-adapt card frame & grid width when a direct video URL loads metadata
     if (vid && work?.useVideoFirstFrame) {
@@ -873,10 +1005,121 @@ function bindPieces() {
         const r = clampRatio(vid.videoWidth / vid.videoHeight);
         if (!r || !frameBox) return;
         frameBox.style.aspectRatio = r.toFixed(4);
-        el.classList.remove("piece-user-wide", "piece-user-square", "piece-user-portrait", "piece-user-tall");
-        el.classList.add(slotForAspectRatio(r));
+        if (!el.classList.contains("is-free")) {
+          el.classList.remove("piece-user-wide", "piece-user-square", "piece-user-portrait", "piece-user-tall");
+          el.classList.add(slotForAspectRatio(r));
+        }
+        updateFreeformClusterHeight(el.closest(".cluster"));
       });
     }
+
+    // Admin Move Handle (Drag video anywhere on canvas)
+    moveHandle?.addEventListener("click", (e) => e.stopPropagation());
+    moveHandle?.addEventListener("pointerdown", (e) => {
+      if (!isOwner) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const clusterEl = el.closest(".cluster");
+      if (!clusterEl) return;
+
+      if (!clusterEl.classList.contains("is-freeform")) {
+        snapshotClusterToFreeform(clusterEl);
+      }
+
+      pieceTopZ += 1;
+      el.style.zIndex = String(pieceTopZ);
+      el.classList.add("is-moving");
+      moveHandle.setPointerCapture(e.pointerId);
+
+      const cw = clusterEl.getBoundingClientRect().width || 1000;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const cur = layoutMap[workId] || { xPct: 0, yPx: 0, wPct: 45, z: pieceTopZ };
+      const origXPct = cur.xPct;
+      const origYPx = cur.yPx;
+      cur.z = pieceTopZ;
+      suppressClick = true;
+
+      const onMove = (ev) => {
+        const dxPct = ((ev.clientX - startX) / cw) * 100;
+        const dyPx = ev.clientY - startY;
+        const nextX = Math.max(-4, Math.min(100 - cur.wPct + 4, origXPct + dxPct));
+        const nextY = Math.max(0, Math.round(origYPx + dyPx));
+        cur.xPct = Number(nextX.toFixed(2));
+        cur.yPx = nextY;
+        el.style.left = `${cur.xPct}%`;
+        el.style.top = `${cur.yPx}px`;
+        updateFreeformClusterHeight(clusterEl);
+      };
+
+      const onUp = (ev) => {
+        el.classList.remove("is-moving");
+        if (moveHandle.hasPointerCapture(ev.pointerId)) moveHandle.releasePointerCapture(ev.pointerId);
+        moveHandle.removeEventListener("pointermove", onMove);
+        moveHandle.removeEventListener("pointerup", onUp);
+        moveHandle.removeEventListener("pointercancel", onUp);
+        layoutMap[workId] = cur;
+        saveLayoutMap(layoutMap);
+        syncDataJsonToDisk();
+        renderManageList();
+        setTimeout(() => { suppressClick = false; }, 120);
+      };
+
+      moveHandle.addEventListener("pointermove", onMove);
+      moveHandle.addEventListener("pointerup", onUp);
+      moveHandle.addEventListener("pointercancel", onUp);
+    });
+
+    // Admin Resize Handle (Scale video bigger or smaller preserving aspect ratio)
+    resizeHandle?.addEventListener("click", (e) => e.stopPropagation());
+    resizeHandle?.addEventListener("pointerdown", (e) => {
+      if (!isOwner) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const clusterEl = el.closest(".cluster");
+      if (!clusterEl) return;
+
+      if (!clusterEl.classList.contains("is-freeform")) {
+        snapshotClusterToFreeform(clusterEl);
+      }
+
+      pieceTopZ += 1;
+      el.style.zIndex = String(pieceTopZ);
+      el.classList.add("is-resizing");
+      resizeHandle.setPointerCapture(e.pointerId);
+
+      const cw = clusterEl.getBoundingClientRect().width || 1000;
+      const startX = e.clientX;
+      const cur = layoutMap[workId] || { xPct: 0, yPx: 0, wPct: 45, z: pieceTopZ };
+      const origWPct = cur.wPct;
+      cur.z = pieceTopZ;
+      suppressClick = true;
+
+      const onMove = (ev) => {
+        const dwPct = ((ev.clientX - startX) / cw) * 100;
+        const nextW = Math.max(18, Math.min(92, origWPct + dwPct));
+        cur.wPct = Number(nextW.toFixed(2));
+        el.style.width = `${cur.wPct}%`;
+        updateFreeformClusterHeight(clusterEl);
+      };
+
+      const onUp = (ev) => {
+        el.classList.remove("is-resizing");
+        if (resizeHandle.hasPointerCapture(ev.pointerId)) resizeHandle.releasePointerCapture(ev.pointerId);
+        resizeHandle.removeEventListener("pointermove", onMove);
+        resizeHandle.removeEventListener("pointerup", onUp);
+        resizeHandle.removeEventListener("pointercancel", onUp);
+        layoutMap[workId] = cur;
+        saveLayoutMap(layoutMap);
+        syncDataJsonToDisk();
+        renderManageList();
+        setTimeout(() => { suppressClick = false; }, 120);
+      };
+
+      resizeHandle.addEventListener("pointermove", onMove);
+      resizeHandle.addEventListener("pointerup", onUp);
+      resizeHandle.addEventListener("pointercancel", onUp);
+    });
 
     el.addEventListener("mouseenter", () => {
       if (!vid || !work?.video || getEmbedUrl(work.video)) return;
@@ -892,7 +1135,10 @@ function bindPieces() {
       }
     });
 
-    el.addEventListener("click", () => openLightbox(idx));
+    el.addEventListener("click", () => {
+      if (suppressClick) return;
+      openLightbox(idx);
+    });
     el.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
@@ -973,14 +1219,14 @@ function renderCategoryPanel() {
   });
 
   playlistChips.querySelectorAll("[data-del-cat]").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
+    btn.addEventListener("click", async (e) => {
       e.stopPropagation();
       if (!isOwner) return;
       const targetCat = btn.dataset.delCat;
       categories = categories.filter((c) => c !== targetCat);
       saveCategories(categories);
       if (activeCategory === targetCat) activeCategory = "All";
-      syncDataJsonToDisk();
+      await syncDataJsonToDisk();
       renderCategoryPanel();
       populateUploadCategorySelect();
       renderClusters();
@@ -1016,7 +1262,7 @@ document.getElementById("cancel-cat-btn")?.addEventListener("click", () => {
   if (addCatForm) addCatForm.hidden = true;
 });
 
-addCatForm?.addEventListener("submit", (e) => {
+addCatForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!isOwner) return;
   const name = newCatInput.value.trim();
@@ -1025,7 +1271,7 @@ addCatForm?.addEventListener("submit", (e) => {
   if (!exists && name.toLowerCase() !== "all") {
     categories.push(name);
     saveCategories(categories);
-    syncDataJsonToDisk();
+    await syncDataJsonToDisk();
   }
   activeCategory = categories.find((c) => c.toLowerCase() === name.toLowerCase()) || name;
   addCatForm.hidden = true;
@@ -1051,10 +1297,90 @@ const upThumbLabel = document.getElementById("up-thumb-label");
 const uploadError = document.getElementById("upload-error");
 const uploadSubmit = document.getElementById("upload-submit");
 const uploadedList = document.getElementById("uploaded-list");
+const resetLayoutBtn = document.getElementById("reset-layout-btn");
 const restoreDefaultsBtn = document.getElementById("restore-defaults-btn");
 const clearAllBtn = document.getElementById("clear-all-btn");
+const dropVideoBox = document.getElementById("drop-video-box");
+const dropThumbBox = document.getElementById("drop-thumb-box");
+const globalDropOverlay = document.getElementById("global-drop-overlay");
 
 let selectedStyle = "filmstrip";
+let droppedVideoFile = null;
+let droppedThumbFile = null;
+
+function setSelectedVideoFile(file) {
+  droppedVideoFile = file || null;
+  upVideoLabel.textContent = file ? file.name : "Drag & drop / pilih video";
+  dropVideoBox?.classList.toggle("has-file", Boolean(file));
+  if (file && !upTitle.value.trim()) {
+    const clean = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 32);
+    if (clean) upTitle.value = clean;
+  }
+}
+
+function setSelectedThumbFile(file) {
+  droppedThumbFile = file || null;
+  upThumbLabel.textContent = file ? file.name : "Drop / pilih thumbnail";
+  dropThumbBox?.classList.toggle("has-file", Boolean(file));
+}
+
+function wireDropBox(box, acceptPrefix, onFile) {
+  if (!box) return;
+  ["dragenter", "dragover"].forEach((evt) => {
+    box.addEventListener(evt, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      box.classList.add("is-dragover");
+    });
+  });
+  ["dragleave", "drop"].forEach((evt) => {
+    box.addEventListener(evt, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      box.classList.remove("is-dragover");
+    });
+  });
+  box.addEventListener("drop", (e) => {
+    const file = e.dataTransfer?.files?.[0];
+    if (file && (!acceptPrefix || file.type.startsWith(acceptPrefix))) {
+      onFile(file);
+    }
+  });
+}
+
+wireDropBox(dropVideoBox, "video/", setSelectedVideoFile);
+wireDropBox(dropThumbBox, "image/", setSelectedThumbFile);
+
+// Global Drag & Drop Video onto the page (Owner Mode Only)
+let dragDepth = 0;
+window.addEventListener("dragenter", (e) => {
+  if (!isOwner || !e.dataTransfer?.types?.includes("Files")) return;
+  dragDepth += 1;
+  if (uploadModal.hidden && globalDropOverlay) globalDropOverlay.hidden = false;
+});
+window.addEventListener("dragover", (e) => {
+  if (!isOwner || !e.dataTransfer?.types?.includes("Files")) return;
+  e.preventDefault();
+});
+window.addEventListener("dragleave", () => {
+  if (!isOwner) return;
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0 && globalDropOverlay) globalDropOverlay.hidden = true;
+});
+window.addEventListener("drop", (e) => {
+  if (!isOwner) return;
+  dragDepth = 0;
+  if (globalDropOverlay) globalDropOverlay.hidden = true;
+  if (!uploadModal.hidden) return;
+  const files = [...(e.dataTransfer?.files || [])];
+  const vidFile = files.find((f) => f.type.startsWith("video/"));
+  const imgFile = files.find((f) => f.type.startsWith("image/"));
+  if (!vidFile && !imgFile) return;
+  e.preventDefault();
+  openUploadModal();
+  if (vidFile) setSelectedVideoFile(vidFile);
+  if (imgFile) setSelectedThumbFile(imgFile);
+});
 
 function openUploadModal() {
   if (!isOwner) return;
@@ -1083,19 +1409,16 @@ document.querySelectorAll("#style-picker .style-chip").forEach((chip) => {
 });
 
 upVideoFile?.addEventListener("change", () => {
-  const f = upVideoFile.files?.[0];
-  upVideoLabel.textContent = f ? f.name : "Pilih file video";
-  upVideoFile.parentElement.classList.toggle("has-file", Boolean(f));
+  setSelectedVideoFile(upVideoFile.files?.[0] || null);
 });
 
 upThumbFile?.addEventListener("change", () => {
-  const f = upThumbFile.files?.[0];
-  upThumbLabel.textContent = f ? f.name : "Thumbnail (opsional)";
-  upThumbFile.parentElement.classList.toggle("has-file", Boolean(f));
+  setSelectedThumbFile(upThumbFile.files?.[0] || null);
 });
 
 function renderManageList() {
   const hidden = getHiddenDefaults();
+  if (resetLayoutBtn) resetLayoutBtn.hidden = Object.keys(layoutMap).length === 0;
   if (restoreDefaultsBtn) restoreDefaultsBtn.hidden = hidden.size === 0;
   if (clearAllBtn) clearAllBtn.hidden = allWorks.length === 0;
 
@@ -1180,6 +1503,14 @@ function renderManageList() {
   });
 }
 
+resetLayoutBtn?.addEventListener("click", async () => {
+  layoutMap = {};
+  saveLayoutMap(layoutMap);
+  await syncDataJsonToDisk();
+  renderClusters();
+  renderManageList();
+});
+
 restoreDefaultsBtn?.addEventListener("click", async () => {
   saveHiddenDefaults(new Set());
   await syncDataJsonToDisk();
@@ -1204,8 +1535,8 @@ uploadForm?.addEventListener("submit", async (e) => {
 
   const title = upTitle.value.trim();
   const year = upYear.value.trim() || "2026";
-  const videoFile = upVideoFile.files?.[0] || null;
-  const thumbFile = upThumbFile.files?.[0] || null;
+  const videoFile = droppedVideoFile || upVideoFile.files?.[0] || null;
+  const thumbFile = droppedThumbFile || upThumbFile.files?.[0] || null;
   const videoUrl = upVideoUrl.value.trim();
 
   if (!title) {
@@ -1282,10 +1613,8 @@ uploadForm?.addEventListener("submit", async (e) => {
 
     uploadForm.reset();
     upYear.value = "2026";
-    upVideoLabel.textContent = "Pilih file video";
-    upThumbLabel.textContent = "Thumbnail (opsional)";
-    upVideoFile.parentElement.classList.remove("has-file");
-    upThumbFile.parentElement.classList.remove("has-file");
+    setSelectedVideoFile(null);
+    setSelectedThumbFile(null);
 
     closeUploadModal();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1602,9 +1931,7 @@ const cdThumb = document.getElementById("cd-thumb");
 const markPill = document.querySelector(".mark-pill");
 
 const SPOTIFY_KEY = "bima_spotify_v1";
-const spotifyEngine = document.getElementById("win95-spotify-engine");
 const spotifyMount = document.getElementById("spotify-embed-mount");
-const spotifyDrawerBtn = document.getElementById("toggle-spotify-drawer");
 const spotifyForm = document.getElementById("spotify-form");
 const spotifyInput = document.getElementById("spotify-url-input");
 const spotifyClearBtn = document.getElementById("spotify-clear-btn");
@@ -1626,6 +1953,13 @@ function parseSpotifyUrl(url) {
   };
 }
 
+function trackUriToUrl(uri) {
+  if (!uri) return "";
+  const parts = uri.split(":");
+  if (parts.length === 3) return `https://open.spotify.com/${parts[1]}/${parts[2]}`;
+  return "";
+}
+
 function loadSavedSpotify() {
   try {
     return localStorage.getItem(SPOTIFY_KEY) || DEFAULT_SPOTIFY_URL;
@@ -1642,9 +1976,14 @@ function saveSpotifyUrl(url) {
 }
 
 let savedSpotifyUrl = loadSavedSpotify();
+let spTrackIdx = 0;
 let cdIndex = 0;
 
-// Official Spotify IFrame API controller state
+// Native HTML5 Audio engine for reliable Spotify preview MP3 playback (zero iframe bugs!)
+const musicAudio = new Audio();
+musicAudio.preload = "metadata";
+
+// Fallback official Spotify IFrame API (only used if a track lacks previewUrl)
 let spotifyApiPromise = null;
 let spController = null;
 let spReady = false;
@@ -1666,49 +2005,94 @@ function loadSpotifyIframeApi() {
   return spotifyApiPromise;
 }
 
-async function fetchSpotifyOembed(sp) {
+musicAudio.addEventListener("play", () => {
+  spIsPlaying = true;
+  updatePlayButtonVisual();
+});
+
+musicAudio.addEventListener("pause", () => {
+  spIsPlaying = false;
+  updatePlayButtonVisual();
+});
+
+musicAudio.addEventListener("timeupdate", () => {
+  if (!musicAudio.duration || !Number.isFinite(musicAudio.duration)) return;
+  const pct = Math.max(4, Math.min(96, (musicAudio.currentTime / musicAudio.duration) * 100));
+  if (cdThumb) cdThumb.style.left = `${pct.toFixed(1)}%`;
+});
+
+musicAudio.addEventListener("ended", () => {
+  if (spotifyTracks.length > 1) {
+    switchSpotifyTrack(1, true);
+  } else {
+    spIsPlaying = false;
+    updatePlayButtonVisual();
+    if (cdThumb) cdThumb.style.left = "8%";
+  }
+});
+
+async function resolveSpotifyTracksFromUrl(url) {
+  // 1. Best path: use local-editor.js server endpoint to extract full tracklist (artist + title + MP3 preview)
+  if (localEditorActive) {
+    try {
+      const res = await fetch("/api/spotify-meta", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.tracks) && data.tracks.length) {
+          return data.tracks;
+        }
+      }
+    } catch {}
+  }
+
+  // 2. Fallback: official oEmbed for basic title + cover
+  const sp = parseSpotifyUrl(url);
+  if (!sp) return [];
   try {
     const res = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(sp.canonicalUrl)}`);
-    if (!res.ok) return;
-    const data = await res.json();
-    if (spCurrentUri !== sp.uri) return;
-    if (data.title && cdTrack) cdTrack.textContent = data.title.toUpperCase();
-    if (data.thumbnail_url && cdCover) cdCover.src = data.thumbnail_url;
+    if (res.ok) {
+      const data = await res.json();
+      return [{
+        title: data.title || "Spotify Track",
+        artist: profile.name || "Spotify",
+        uri: sp.uri,
+        previewUrl: "",
+        cover: data.thumbnail_url || ""
+      }];
+    }
   } catch {}
+  return [{ title: "Spotify Track", artist: "Spotify", uri: sp.uri, previewUrl: "", cover: "" }];
 }
 
-async function mountSpotifyController(sp) {
-  if (spCurrentUri === sp.uri && spController) return;
-  spCurrentUri = sp.uri;
-  spIsPlaying = false;
-  spPositionMs = 0;
-  spDurationMs = 0;
-  updatePlayButtonVisual();
-
-  if (cdArtist) cdArtist.textContent = sp.kind === "playlist" ? "SPOTIFY PLAYLIST" : "SPOTIFY";
-  if (cdTrack) cdTrack.textContent = "LOADING SPOTIFY...";
-  fetchSpotifyOembed(sp);
-
+async function mountFallbackSpotifyIframe(uri, autoPlay = false) {
+  if (!uri) return;
+  spCurrentUri = uri;
   const IFrameAPI = await loadSpotifyIframeApi();
-  if (spCurrentUri !== sp.uri) return;
+  if (spCurrentUri !== uri) return;
 
   if (spController) {
     spReady = true;
-    spController.loadUri(sp.uri);
+    spController.loadUri(uri);
+    if (autoPlay) setTimeout(() => spController?.play(), 300);
     return;
   }
 
   spReady = false;
+  spPendingPlay = autoPlay;
   IFrameAPI.createController(
     spotifyMount,
-    { uri: sp.uri, width: "100%", height: 152, theme: "dark" },
+    { uri, width: "100%", height: 152, theme: "dark" },
     (controller) => {
       spController = controller;
       controller.addListener("ready", () => {
         spReady = true;
         if (spPendingPlay) {
           spPendingPlay = false;
-          controller.togglePlay();
+          controller.play();
         }
       });
       controller.addListener("playback_update", (e) => {
@@ -1726,6 +2110,42 @@ async function mountSpotifyController(sp) {
   );
 }
 
+function loadCurrentSpotifyTrack(autoPlay = false) {
+  if (!spotifyTracks.length) return;
+  spTrackIdx = ((spTrackIdx % spotifyTracks.length) + spotifyTracks.length) % spotifyTracks.length;
+  const tr = spotifyTracks[spTrackIdx];
+
+  if (cdArtist) cdArtist.textContent = (tr.artist || "ARTIST").toUpperCase();
+  if (cdTrack) cdTrack.textContent = (tr.title || "TRACK").toUpperCase();
+  if (cdCover && tr.cover) cdCover.src = tr.cover;
+  if (cdThumb) cdThumb.style.left = "8%";
+
+  // Pause previous engine cleanly
+  musicAudio.pause();
+  if (spController) {
+    try { spController.pause(); } catch {}
+  }
+  spIsPlaying = false;
+  updatePlayButtonVisual();
+
+  if (tr.previewUrl) {
+    musicAudio.src = tr.previewUrl;
+    musicAudio.currentTime = 0;
+    if (autoPlay) {
+      musicAudio.play().catch(() => {});
+    }
+  } else if (tr.uri) {
+    musicAudio.removeAttribute("src");
+    mountFallbackSpotifyIframe(tr.uri, autoPlay);
+  }
+}
+
+function switchSpotifyTrack(delta, autoPlay) {
+  if (!spotifyTracks.length) return;
+  spTrackIdx = ((spTrackIdx + delta) % spotifyTracks.length + spotifyTracks.length) % spotifyTracks.length;
+  loadCurrentSpotifyTrack(autoPlay);
+}
+
 function updatePlayButtonVisual() {
   if (!cdPlayBtn || !cdStopBtn) return;
   cdPlayBtn.textContent = spIsPlaying ? "❚❚" : "▶";
@@ -1740,27 +2160,39 @@ function renderProfile() {
   if (profFormat) profFormat.textContent = profile.format;
   if (profSig) profSig.textContent = profile.sig;
   if (profPhoto) profPhoto.src = profile.photo;
-  if (cdArtist && !parseSpotifyUrl(savedSpotifyUrl)) {
+  if (cdArtist && !spotifyTracks.length && !parseSpotifyUrl(savedSpotifyUrl)) {
     cdArtist.textContent = profile.name.toUpperCase();
   }
   if (markPill) markPill.textContent = profile.name.split(/\s+/)[0].toUpperCase();
 }
 
-function syncMusicPlayer() {
+async function syncMusicPlayer() {
   const sp = parseSpotifyUrl(savedSpotifyUrl);
-  if (spotifyClearBtn) spotifyClearBtn.hidden = !sp;
-  if (spotifyDrawerBtn) spotifyDrawerBtn.hidden = !sp;
+  if (spotifyClearBtn) spotifyClearBtn.hidden = !sp && !spotifyTracks.length;
 
-  if (sp) {
-    mountSpotifyController(sp);
+  if (spotifyTracks.length) {
+    loadCurrentSpotifyTrack(false);
     return;
   }
 
-  // No Spotify link saved: destroy controller if any & fall back to gallery preview mode
+  if (sp) {
+    if (cdArtist) cdArtist.textContent = "SPOTIFY";
+    if (cdTrack) cdTrack.textContent = "LOADING...";
+    spotifyTracks = await resolveSpotifyTracksFromUrl(savedSpotifyUrl);
+    if (spotifyTracks.length) {
+      saveSpotifyTracks(spotifyTracks);
+      if (localEditorActive) syncDataJsonToDisk();
+      loadCurrentSpotifyTrack(false);
+    }
+    return;
+  }
+
+  // No Spotify link saved: stop audio & fall back to gallery preview
+  musicAudio.pause();
+  musicAudio.removeAttribute("src");
   spCurrentUri = "";
   spIsPlaying = false;
   updatePlayButtonVisual();
-  spotifyEngine?.classList.remove("is-open");
   if (spController) {
     try { spController.destroy(); } catch {}
     spController = null;
@@ -1769,7 +2201,7 @@ function syncMusicPlayer() {
 
   if (cdArtist) cdArtist.textContent = profile.name.toUpperCase();
   if (!allWorks.length) {
-    if (cdTrack) cdTrack.textContent = isOwner ? "PASTE SPOTIFY PLAYLIST" : "NO TRACK";
+    if (cdTrack) cdTrack.textContent = isOwner ? "PASTE SPOTIFY LINK" : "NO TRACK";
     if (cdThumb) cdThumb.style.left = "14%";
     return;
   }
@@ -1794,20 +2226,22 @@ document.getElementById("toggle-spotify-input")?.addEventListener("click", () =>
   else spotifyForm.hidden = true;
 });
 
-spotifyDrawerBtn?.addEventListener("click", () => {
-  spotifyEngine?.classList.toggle("is-open");
-});
-
 function handlePlayToggle() {
-  const sp = parseSpotifyUrl(savedSpotifyUrl);
-  if (sp) {
+  if (spotifyTracks.length) {
+    const tr = spotifyTracks[spTrackIdx];
+    if (tr?.previewUrl) {
+      if (musicAudio.paused) {
+        if (!musicAudio.src) musicAudio.src = tr.previewUrl;
+        musicAudio.play().catch(() => {});
+      } else {
+        musicAudio.pause();
+      }
+      return;
+    }
     if (spController && spReady) {
       spController.togglePlay();
-    } else if (spController) {
-      spPendingPlay = true;
-      spController.togglePlay();
-    } else {
-      spPendingPlay = true;
+    } else if (tr?.uri) {
+      mountFallbackSpotifyIframe(tr.uri, true);
     }
     return;
   }
@@ -1817,25 +2251,25 @@ function handlePlayToggle() {
 cdPlayBtn?.addEventListener("click", handlePlayToggle);
 document.getElementById("cd-cover-wrap")?.addEventListener("click", handlePlayToggle);
 document.getElementById("cd-track-box")?.addEventListener("click", () => {
-  const sp = parseSpotifyUrl(savedSpotifyUrl);
-  if (sp) spotifyEngine?.classList.toggle("is-open");
+  if (spotifyTracks.length) handlePlayToggle();
   else if (isOwner) openSpotifyInput();
   else if (allWorks.length) openLightbox(cdIndex);
 });
 
+// Prev Song (Mundur Lagu)
 document.getElementById("cd-prev")?.addEventListener("click", () => {
-  if (spController && spCurrentUri) {
-    spController.seek(Math.max(0, Math.floor((spPositionMs - 10000) / 1000)));
+  if (spotifyTracks.length) {
+    switchSpotifyTrack(-1, spIsPlaying || true);
     return;
   }
   cdIndex -= 1;
   syncMusicPlayer();
 });
 
+// Next Song (Next Lagu)
 document.getElementById("cd-next")?.addEventListener("click", () => {
-  if (spController && spCurrentUri) {
-    const nextSec = Math.floor((spPositionMs + 10000) / 1000);
-    spController.seek(spDurationMs ? Math.min(Math.floor(spDurationMs / 1000), nextSec) : nextSec);
+  if (spotifyTracks.length) {
+    switchSpotifyTrack(1, spIsPlaying || true);
     return;
   }
   cdIndex += 1;
@@ -1843,9 +2277,12 @@ document.getElementById("cd-next")?.addEventListener("click", () => {
 });
 
 cdStopBtn?.addEventListener("click", () => {
-  if (spController && spCurrentUri) {
-    spController.pause();
-    spController.seek(0);
+  if (spotifyTracks.length) {
+    musicAudio.pause();
+    musicAudio.currentTime = 0;
+    if (spController) {
+      try { spController.pause(); spController.seek(0); } catch {}
+    }
     spIsPlaying = false;
     updatePlayButtonVisual();
     if (cdThumb) cdThumb.style.left = "8%";
@@ -1856,22 +2293,29 @@ cdStopBtn?.addEventListener("click", () => {
 });
 
 document.getElementById("cd-rec")?.addEventListener("click", () => {
+  const tr = spotifyTracks[spTrackIdx];
   const sp = parseSpotifyUrl(savedSpotifyUrl);
-  if (sp) {
-    window.open(sp.canonicalUrl, "_blank", "noreferrer");
+  const link = trackUriToUrl(tr?.uri) || sp?.canonicalUrl;
+  if (link) {
+    window.open(link, "_blank", "noreferrer");
   } else if (isOwner) {
     openSpotifyInput();
   }
 });
 
 cdRail?.addEventListener("click", (e) => {
-  if (!spController || !spDurationMs) return;
   const rect = cdRail.getBoundingClientRect();
   const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-  spController.seek(Math.floor((pct * spDurationMs) / 1000));
+  if (musicAudio.duration && Number.isFinite(musicAudio.duration)) {
+    musicAudio.currentTime = pct * musicAudio.duration;
+    return;
+  }
+  if (spController && spDurationMs) {
+    spController.seek(Math.floor((pct * spDurationMs) / 1000));
+  }
 });
 
-spotifyForm?.addEventListener("submit", (e) => {
+spotifyForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!isOwner) return;
   const raw = spotifyInput.value.trim();
@@ -1884,17 +2328,27 @@ spotifyForm?.addEventListener("submit", (e) => {
   spotifyInput.setCustomValidity("");
   savedSpotifyUrl = raw;
   saveSpotifyUrl(raw);
-  syncDataJsonToDisk();
   spotifyForm.hidden = true;
-  syncMusicPlayer();
+  if (cdArtist) cdArtist.textContent = "LOADING...";
+  if (cdTrack) cdTrack.textContent = "MENGAMBIL LAGU...";
+
+  spTrackIdx = 0;
+  spotifyTracks = await resolveSpotifyTracksFromUrl(raw);
+  saveSpotifyTracks(spotifyTracks);
+  await syncDataJsonToDisk();
+  loadCurrentSpotifyTrack(false);
+  if (spotifyClearBtn) spotifyClearBtn.hidden = false;
 });
 
 spotifyInput?.addEventListener("input", () => spotifyInput.setCustomValidity(""));
 
-spotifyClearBtn?.addEventListener("click", () => {
+spotifyClearBtn?.addEventListener("click", async () => {
   savedSpotifyUrl = "";
+  spotifyTracks = [];
+  spTrackIdx = 0;
   saveSpotifyUrl("");
-  syncDataJsonToDisk();
+  saveSpotifyTracks([]);
+  await syncDataJsonToDisk();
   spotifyInput.value = "";
   spotifyForm.hidden = true;
   syncMusicPlayer();

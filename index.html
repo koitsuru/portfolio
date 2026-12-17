@@ -16,6 +16,15 @@
   <!-- Subtle photocopy grain -->
   <div class="paper-grain" aria-hidden="true"></div>
 
+  <!-- Global Drag & Drop Video Upload Overlay (Owner Mode Only) -->
+  <div id="global-drop-overlay" class="global-drop-overlay" hidden aria-hidden="true">
+    <div class="global-drop-card">
+      <span class="drop-star">★</span>
+      <strong>DROP VIDEO DI SINI</strong>
+      <span>MP4 / MOV / WEBM</span>
+    </div>
+  </div>
+
   <!-- Floating Corner Identity & Contact (No categories, no heavy bar) -->
   <header class="corner-nav">
     <a href="#" class="artist-mark" aria-label="Bima">
@@ -134,7 +143,6 @@
               <span>my favorite music</span>
             </div>
             <div class="win95-win-btns">
-              <button id="toggle-spotify-drawer" class="win95-title-btn btn-drawer" type="button" title="Buka daftar lagu Spotify" aria-label="Daftar lagu Spotify" hidden>≡</button>
               <button id="toggle-spotify-input" class="win95-title-btn owner-only" type="button" title="Masukin link Spotify" aria-label="Masukin link Spotify">♫</button>
               <span aria-hidden="true">_</span>
               <span aria-hidden="true">□</span>
@@ -178,11 +186,11 @@
               </div>
 
               <div class="win95-btn-row">
-                <button id="cd-prev" class="win95-btn" type="button" title="Mundur 10 detik" aria-label="Mundur">◀◀</button>
-                <button id="cd-next" class="win95-btn" type="button" title="Maju 10 detik" aria-label="Maju">▶▶</button>
-                <button id="cd-play" class="win95-btn" type="button" title="Putar / Jeda Spotify" aria-label="Putar">▶</button>
+                <button id="cd-prev" class="win95-btn" type="button" title="Lagu sebelumnya" aria-label="Lagu sebelumnya">◀◀</button>
+                <button id="cd-next" class="win95-btn" type="button" title="Lagu berikutnya" aria-label="Lagu berikutnya">▶▶</button>
+                <button id="cd-play" class="win95-btn" type="button" title="Putar / Jeda" aria-label="Putar">▶</button>
                 <button id="cd-stop" class="win95-btn is-focused" type="button" title="Stop" aria-label="Stop">■</button>
-                <button id="cd-rec" class="win95-btn btn-rec-dot" type="button" title="Buka di Spotify" aria-label="Buka di Spotify">●</button>
+                <button id="cd-rec" class="win95-btn btn-rec-dot" type="button" title="Buka lagu di Spotify" aria-label="Buka di Spotify">●</button>
               </div>
             </div>
           </div>
@@ -352,15 +360,15 @@
         </label>
 
         <div class="form-row">
-          <label class="drop-box" for="up-video-file">
+          <label id="drop-video-box" class="drop-box" for="up-video-file">
             <input id="up-video-file" type="file" accept="video/*" hidden />
-            <strong id="up-video-label">Pilih file video</strong>
+            <strong id="up-video-label">Drag &amp; drop / pilih video</strong>
             <small>MP4 / MOV / WEBM</small>
           </label>
-          <label class="drop-box" for="up-thumb-file">
+          <label id="drop-thumb-box" class="drop-box" for="up-thumb-file">
             <input id="up-thumb-file" type="file" accept="image/*" hidden />
-            <strong id="up-thumb-label">Thumbnail (opsional)</strong>
-            <small>JPG / PNG · auto dari video</small>
+            <strong id="up-thumb-label">Drop / pilih thumbnail</strong>
+            <small>Opsional · auto dari video</small>
           </label>
         </div>
 
@@ -390,6 +398,7 @@
         <div class="manage-head-row">
           <span class="manage-head">Kelola Galeri</span>
           <div class="manage-actions">
+            <button id="reset-layout-btn" type="button" class="mini-manage-btn" hidden>Reset layout</button>
             <button id="restore-defaults-btn" type="button" class="mini-manage-btn" hidden>Pulihkan contoh</button>
             <button id="clear-all-btn" type="button" class="mini-manage-btn btn-danger">Hapus semua</button>
           </div>

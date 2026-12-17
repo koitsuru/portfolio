@@ -2,7 +2,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
-const PORT = 4173;
+const PORT = Number(process.env.PORT) || 4173;
 const ROOT = __dirname;
 const MEDIA_DIR = path.join(ROOT, "media");
 const DATA_FILE = path.join(ROOT, "data.json");
@@ -82,6 +82,65 @@ const server = http.createServer(async (req, res) => {
       const buf = await readBodyBuffer(req, 100 * 1024 * 1024);
       fs.writeFileSync(path.join(MEDIA_DIR, safeName), buf);
       return sendJson(res, 200, { ok: true, path: `media/${safeName}` });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+
+  if (pathname === "/api/spotify-meta" && req.method === "POST") {
+    try {
+      const buf = await readBodyBuffer(req, 64 * 1024);
+      const { url } = JSON.parse(buf.toString("utf8"));
+      const m = String(url || "").match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|track|album)\/([a-zA-Z0-9]+)/i);
+      if (!m) return sendJson(res, 400, { ok: false, error: "Link Spotify tidak valid" });
+
+      const kind = m[1].toLowerCase();
+      const id = m[2];
+      const embedRes = await fetch(`https://open.spotify.com/embed/${kind}/${id}`, {
+        headers: { "User-Agent": "Mozilla/5.0" }
+      });
+      if (!embedRes.ok) throw new Error("Gagal mengambil data Spotify");
+      const html = await embedRes.text();
+      const match = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+      if (!match) throw new Error("Metadata Spotify tidak ditemukan");
+
+      const parsed = JSON.parse(match[1]);
+      const entity = parsed?.props?.pageProps?.state?.data?.entity;
+      if (!entity) throw new Error("Entity Spotify kosong");
+
+      const fallbackCover =
+        entity?.coverArt?.sources?.[0]?.url ||
+        entity?.visualIdentity?.image?.[0]?.url ||
+        "";
+
+      let tracks = [];
+      if (Array.isArray(entity.trackList) && entity.trackList.length) {
+        tracks = entity.trackList.slice(0, 30).map((t) => ({
+          title: t.title || "Unknown Track",
+          artist: (t.subtitle || entity.subtitle || entity.name || "Unknown Artist").replace(/\u00a0/g, " "),
+          uri: t.uri || "",
+          previewUrl: t.audioPreview?.url || "",
+          cover: t.coverArt?.sources?.[0]?.url || fallbackCover
+        }));
+      } else {
+        const artistName = Array.isArray(entity.artists)
+          ? entity.artists.map((a) => a.name).join(", ")
+          : (entity.subtitle || "Spotify");
+        tracks = [{
+          title: entity.name || entity.title || "Unknown Track",
+          artist: artistName.replace(/\u00a0/g, " "),
+          uri: entity.uri || `spotify:${kind}:${id}`,
+          previewUrl: entity.audioPreview?.url || "",
+          cover: fallbackCover
+        }];
+      }
+
+      return sendJson(res, 200, {
+        ok: true,
+        playlistName: entity.name || "",
+        cover: fallbackCover,
+        tracks
+      });
     } catch (err) {
       return sendJson(res, 400, { ok: false, error: err.message });
     }

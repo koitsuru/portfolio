@@ -36,6 +36,52 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Global Drag-and-Drop Video Upload Overlay (Owner Mode) */
+.global-drop-overlay[hidden] {
+  display: none;
+}
+
+.global-drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(0, 56, 255, 0.84);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  pointer-events: none;
+}
+
+.global-drop-card {
+  background: var(--lime);
+  color: var(--ink);
+  border: 4px dashed var(--ink);
+  padding: 42px 54px;
+  box-shadow: 12px 12px 0 var(--ink);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform: rotate(-2deg);
+}
+
+.global-drop-card .drop-star {
+  font-size: 2.6rem;
+  line-height: 1;
+}
+
+.global-drop-card strong {
+  font-family: var(--font-heavy);
+  font-size: 1.5rem;
+}
+
+.global-drop-card span {
+  font-family: var(--font-pixel);
+  font-size: 0.76rem;
+}
+
 /* Photocopy paper grain */
 .paper-grain {
   position: fixed;
@@ -1300,6 +1346,69 @@ body:not(.is-owner) .id-photo-wrap {
   z-index: 60 !important;
 }
 
+/* Freeform Admin Layout Mode (Drag Anywhere + Resize Bigger/Smaller) */
+.cluster.is-freeform {
+  display: block;
+  position: relative;
+  min-height: 540px;
+}
+
+.cluster.is-freeform .piece.is-free {
+  position: absolute;
+  margin: 0 !important;
+  grid-column: auto !important;
+}
+
+.piece.is-moving,
+.piece.is-resizing {
+  transition: none !important;
+  outline: 3px dashed var(--lime);
+  outline-offset: 6px;
+  z-index: 120 !important;
+}
+
+.piece-move-handle,
+.piece-resize-handle {
+  position: absolute;
+  z-index: 30;
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  box-shadow: 3px 3px 0 var(--ink);
+  user-select: none;
+  touch-action: none;
+  padding: 0;
+}
+
+.piece-move-handle {
+  top: 8px;
+  left: 8px;
+  background: var(--yellow);
+  cursor: grab;
+}
+
+.piece-move-handle:active {
+  cursor: grabbing;
+  background: var(--orange);
+  color: #ffffff;
+}
+
+.piece-resize-handle {
+  bottom: 8px;
+  right: 8px;
+  background: var(--lime);
+  cursor: nwse-resize;
+}
+
+.piece-resize-handle:hover {
+  background: var(--magenta);
+}
+
 /* Media Frame Inside Piece */
 .frame-box {
   position: relative;
@@ -1840,9 +1949,11 @@ body:not(.is-owner) .id-photo-wrap {
   transition: background 0.14s ease, transform 0.14s ease;
 }
 
-.drop-box:hover {
+.drop-box:hover,
+.drop-box.is-dragover {
   background: var(--lime);
   transform: translateY(-2px);
+  border-style: solid;
 }
 
 .drop-box.has-file {
@@ -2174,6 +2285,18 @@ body:not(.is-owner) .id-photo-wrap {
   .piece-user-portrait {
     grid-column: 1 / span 12;
     margin: 0;
+  }
+
+  .cluster.is-freeform {
+    display: grid;
+    min-height: 0 !important;
+  }
+
+  .cluster.is-freeform .piece.is-free {
+    position: relative;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
   }
 
   .bg-ticket,
